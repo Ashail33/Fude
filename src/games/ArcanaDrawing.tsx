@@ -11,6 +11,7 @@ import { weakness, type Review } from '../engine/srs'
 import { usePlayer } from '../engine/store'
 import { BOX, characterPoints, evaluateStroke, parsePath, pathLength, type Pt } from '../engine/stroke'
 import type { GameProps } from './types'
+import { villageCharacter, villageRecallPool } from './villageDrawing'
 import { PixelSprite } from '../art'
 import './ArcanaDrawing.css'
 
@@ -70,12 +71,15 @@ export default function ArcanaDrawing({ activity, params, onFinish, onExit }: Ga
   const player = usePlayer()
   const { mode } = params
   const trace = mode === 'trace'
+  const village = activity.region === 1
 
   // Characters for this session, weighted toward weak SRS items.
-  const [queue] = useState<CharInfo[]>(() => {
+  const [{ queue, guided }] = useState(() => {
     const valid = [...new Set(params.chars)].filter((c) => STROKES[c]?.length)
-    const n = Math.min(params.count, valid.length)
-    return weightedSample(valid, n, (c) => weakness(player.srs[charInfo(c).itemId]) + 0.1).map(charInfo)
+    const { pool, guided } = village && !trace ? villageRecallPool(valid, player.srs) : { pool: valid, guided: false }
+    const chars = weightedSample(pool, params.count, (c) => weakness(player.srs[charInfo(c).itemId]) + 0.1)
+    if (village && (trace || guided)) chars.sort((a, b) => STROKES[a].length - STROKES[b].length)
+    return { queue: chars.map(charInfo), guided }
   })
 
   const [started, setStarted] = useState(false)
@@ -122,6 +126,7 @@ export default function ArcanaDrawing({ activity, params, onFinish, onExit }: Ga
   const strokes = useMemo(() => (info ? STROKES[info.char] : []), [info])
   const starts = useMemo(() => strokes.map((d) => parsePath(d)[0]), [strokes])
   const next = done.length
+  const showGuide = trace || guided || (village && (hints > 0 || mistakes >= 2))
 
   const playDemo = useCallback((stroke: number) => {
     keyRef.current += 1
@@ -134,15 +139,15 @@ export default function ArcanaDrawing({ activity, params, onFinish, onExit }: Ga
     charStart.current = performance.now()
     setDone([])
     setMistakes(0)
-    setHints(0)
+    setHints(guided ? 1 : 0)
     setFailsHere(0)
     setBad(null)
     setMsg({ text: '', kind: '' })
-    if (trace) {
+    if (trace || guided) {
       playDemo(0)
       if (info.kana) void speak(info.say)
     } else setDemo(null)
-  }, [started, idx, info, trace, playDemo])
+  }, [started, idx, info, trace, guided, playDemo])
 
   // Nothing drawable (should not happen with shipped data): finish cleanly.
   useEffect(() => {
@@ -153,8 +158,9 @@ export default function ArcanaDrawing({ activity, params, onFinish, onExit }: Ga
   }, [started, queue.length, onFinish])
 
   const completeChar = (scores: number[]) => {
-    const pts = characterPoints(scores, mistakes, hints, HINT_COST[mode], MISTAKE_COST)
-    const correct = pts >= 60 && (trace || hints === 0)
+    const practice = village ? villageCharacter(scores, trace, mistakes, hints) : null
+    const pts = practice?.points ?? characterPoints(scores, mistakes, hints, HINT_COST[mode], MISTAKE_COST)
+    const correct = practice?.correct ?? (pts >= 60 && (trace || hints === 0))
     const r = [...reviews, { itemId: info.itemId, correct, ms: Math.round(performance.now() - charStart.current) }]
     const s = score + pts
     setReviews(r)
@@ -166,7 +172,9 @@ export default function ArcanaDrawing({ activity, params, onFinish, onExit }: Ga
     fire(50, 45, 18)
     flash('good')
     void speak(info.say)
-    setMsg({ text: pts >= 90 ? 'Flawless spell!' : pts >= 60 ? 'The spell awakens!' : 'The spell flickers weakly…', kind: pts >= 60 ? 'good' : 'bad' })
+    const flawless = pts >= 90 && (!village || !mistakes)
+    const text = village && !correct ? 'Complete! We’ll practise this one again.' : flawless ? 'Flawless spell!' : pts >= 60 ? 'The spell awakens!' : 'The spell flickers weakly…'
+    setMsg({ text, kind: pts >= 60 ? 'good' : 'bad' })
     later(() => {
       setCasting(false)
       if (idx + 1 >= queue.length) {
@@ -177,7 +185,9 @@ export default function ArcanaDrawing({ activity, params, onFinish, onExit }: Ga
           score: s,
           maxScore: queue.length * 100,
           reviews: r,
-          notes: [`${queue.length} character${queue.length > 1 ? 's' : ''} inscribed`, `Accuracy ${Math.round((s / (queue.length * 100)) * 100)}%`],
+          notes: village
+            ? [`${queue.length} kana complete · ${r.filter((answer) => !answer.correct).length} marked for extra practice`]
+            : [`${queue.length} character${queue.length > 1 ? 's' : ''} inscribed`, `Accuracy ${Math.round((s / (queue.length * 100)) * 100)}%`],
         })
       } else setIdx(idx + 1)
     }, 1500)
@@ -186,7 +196,8 @@ export default function ArcanaDrawing({ activity, params, onFinish, onExit }: Ga
   const submitStroke = (raw: Pt[]) => {
     if (!info || casting) return
     if (raw.length < 2 || pathLength(raw) < 2) return // stray tap
-    const res = evaluateStroke(raw, strokes, next, { leniency: trace ? 1 : 1.25 })
+    const leniency = village && failsHere >= 2 ? 1.4 : trace ? 1 : 1.25
+    const res = evaluateStroke(raw, strokes, next, { leniency })
     if (res.pass) {
       sfx.stroke()
       const scores = [...done, res.score]
@@ -195,7 +206,7 @@ export default function ArcanaDrawing({ activity, params, onFinish, onExit }: Ga
       setDemo(null)
       setMsg({ text: '', kind: '' })
       if (scores.length >= strokes.length) completeChar(scores)
-      else if (trace && failsHere > 0) playDemo(scores.length)
+      else if (showGuide && (village || failsHere > 0)) playDemo(scores.length)
     } else {
       sfx.wrong()
       flash('bad')
@@ -204,8 +215,9 @@ export default function ArcanaDrawing({ activity, params, onFinish, onExit }: Ga
       later(() => setBad(null), 700)
       setMistakes((m) => m + 1)
       setFailsHere((f) => f + 1)
-      setMsg({ text: `${res.message} (−${MISTAKE_COST})`, kind: 'bad' })
-      later(() => playDemo(next), 450)
+      setMsg({ text: village ? res.message : `${res.message} (−${MISTAKE_COST})`, kind: 'bad' })
+      if (village) playDemo(next)
+      else later(() => playDemo(next), 450)
     }
   }
 
@@ -237,7 +249,10 @@ export default function ArcanaDrawing({ activity, params, onFinish, onExit }: Ga
     if (!d || d.id !== e.pointerId) return
     drawing.current = null
     setCurrent(null)
-    if (e.type !== 'pointercancel') submitStroke(d.pts)
+    if (e.type === 'pointercancel') return
+    // A quick flick on a phone can finish between pointermove events.
+    if (village) d.pts.push(toBoxPt(e))
+    submitStroke(d.pts)
   }
 
   // ─── Controls ─────────────────────────────────────────────────────
@@ -247,7 +262,7 @@ export default function ArcanaDrawing({ activity, params, onFinish, onExit }: Ga
     sfx.click()
     setHints((h) => h + 1)
     playDemo(next)
-    setMsg({ text: `Stroke ${next + 1} of ${strokes.length} (−${HINT_COST[mode]})`, kind: '' })
+    setMsg({ text: `Stroke ${next + 1} of ${strokes.length}` + (village ? ' · Start at the red dot.' : ` (−${HINT_COST[mode]})`), kind: '' })
   }
   const undo = () => {
     if (casting || !done.length) return
@@ -297,9 +312,15 @@ export default function ArcanaDrawing({ activity, params, onFinish, onExit }: Ga
           jp={activity.jp}
           onStart={() => setStarted(true)}
           lines={
-            trace
-              ? ['An ancient scroll shows a faded character.', 'Trace each stroke in order, in the right direction.', 'A wrong stroke burns away and costs points. Tap “Show me” to see the next stroke.', 'Complete every stroke to awaken the spell!']
-              : ['The scroll is blank: only the sound or meaning is written.', 'Write the character from memory, stroke by stroke, in order.', 'Hints reveal the next stroke but cost points.', 'Complete every stroke to awaken the spell!']
+            village
+              ? [
+                  trace || guided ? 'Start at the red dot. Follow each stroke in order.' : 'Write each sound from memory, one stroke at a time.',
+                  trace ? 'Tap “Show me” to replay a stroke as often as you like.' : 'Tap “Hint” to trace a tricky kana. It will come back for review.',
+                  'Finish every character to pass. Clean strokes earn extra stars.',
+                ]
+              : trace
+                ? ['An ancient scroll shows a faded character.', 'Trace each stroke in order, in the right direction.', 'A wrong stroke burns away and costs points. Tap “Show me” to see the next stroke.', 'Complete every stroke to awaken the spell!']
+                : ['The scroll is blank: only the sound or meaning is written.', 'Write the character from memory, stroke by stroke, in order.', 'Hints reveal the next stroke but cost points.', 'Complete every stroke to awaken the spell!']
           }
         />
       </GameFrame>
@@ -308,7 +329,7 @@ export default function ArcanaDrawing({ activity, params, onFinish, onExit }: Ga
 
   if (!info) return <GameFrame title={activity.title} jp={activity.jp} onExit={onExit} right={right}>{null}</GameFrame>
 
-  const showGuideFor = (i: number) => trace || (i === next && failsHere >= 2)
+  const showGuideFor = (i: number) => showGuide || (i === next && failsHere >= 2)
 
   return (
     <GameFrame title={activity.title} jp={activity.jp} onExit={onExit} right={right} className="ad-game">
@@ -376,7 +397,7 @@ export default function ArcanaDrawing({ activity, params, onFinish, onExit }: Ga
               ))}
             </g>
             {/* Stroke-number hints */}
-            {trace && !casting && (
+            {showGuide && !casting && (
               <g className="ad-nums">
                 {starts.map((p, i) =>
                   i >= next && p ? (
@@ -419,7 +440,7 @@ export default function ArcanaDrawing({ activity, params, onFinish, onExit }: Ga
         </div>
         {!msg.text && (
           <span className="ad-fude-idle">
-            <T en={trace ? 'Stroke by stroke, in order!' : 'Can you remember it?'} jp={trace ? '1ばんから じゅんばんに かいてね！' : 'おもいだして かいてね！'} />
+            <T en={showGuide ? 'Stroke by stroke, in order!' : 'Can you remember it?'} jp={showGuide ? '1ばんから じゅんばんに かいてね！' : 'おもいだして かいてね！'} />
           </span>
         )}
       </div>
@@ -432,7 +453,7 @@ export default function ArcanaDrawing({ activity, params, onFinish, onExit }: Ga
           ✕ <T en="Clear" jp="けす" />
         </button>
         <button type="button" className="btn btn-sm btn-primary" onClick={hint} disabled={casting}>
-          {trace ? '👁' : '💡'} <T en={trace ? 'Show me' : 'Hint'} jp={trace ? 'みせて' : 'ヒント'} /> <small>−{HINT_COST[mode]}</small>
+          {trace ? '👁' : '💡'} <T en={trace ? 'Show me' : 'Hint'} jp={trace ? 'みせて' : 'ヒント'} /> {!village && <small>−{HINT_COST[mode]}</small>}
         </button>
       </div>
     </GameFrame>

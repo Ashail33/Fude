@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { ACTIVITIES, REGIONS } from '../data/regions'
-import { START_POS } from '../engine/store'
+import { ACTIVITIES, activitiesFor, REGIONS } from '../data/regions'
+import { activityUnlocked, freshState, START_POS, wardFlag } from '../engine/store'
 import { bfs, cameraFor, chooseScale, ENCOUNTER_GRACE, entityCells, rollEncounter, World } from './engine'
 import { LEGEND, parseMap, tileSolid } from './mapdef'
 import { getMap, locateActivity, MAP_SPECS } from './maps'
 import { makeEntities } from './entities'
+import { nextActivity, nextObjective } from './progress'
 import type { Entity, GameMap, MapSpec } from './types'
 
 const COUNTERS = new Set(['stall', 'shop-awning', 'fence', 'crate', 'barrel'])
@@ -302,14 +303,51 @@ describe('pathfinding & camera', () => {
 })
 
 describe('recommendations', () => {
-  it('prefers the next open activity in the current region', async () => {
-    const { nextActivity } = await import('./progress')
-    const { freshState } = await import('../engine/store')
+  const passed = { stars: 1, best: 80, plays: 1, lastPlayed: 1 }
+
+  it('starts with the short lesson and builds up to the first timed trial', () => {
     const s = freshState()
-    expect(nextActivity(s)?.id).toBe('r1-words-1')
-    const passed = { stars: 1, best: 80, plays: 1, lastPlayed: 1 }
-    const s2 = { ...s, progress: { 'r1-words-1': passed, 'r1-trace-1': passed, 'r1-shop': passed, 'r1-defense-1': passed, 'r1-words-2': passed, 'r1-spot': passed, 'r1-trace-2': passed, 'r1-defense-2': passed, 'r1-recall': passed, 'r1-listen': passed, 'r1-boss': passed } }
-    expect(nextActivity(s2)?.id).toBe('r1-mastery')
-    expect(nextActivity(s2, 2)?.id).toBe('r2-words-1')
+    for (const id of ['r1-first-spell', 'r1-trace-1', 'r1-shop', 'r1-words-1', 'r1-defense-1']) {
+      expect(nextActivity(s)?.id).toBe(id)
+      s.progress[id] = passed
+    }
+  })
+
+  it('guides players to the village ward and follows its current story step', () => {
+    const s = freshState()
+    for (const a of activitiesFor(1)) {
+      if (a.stage === 'boss') break
+      s.progress[a.id] = passed
+    }
+    expect(nextActivity(s)).toBeUndefined()
+    expect(nextObjective(s)).toMatchObject({ kind: 'ward', en: expect.stringContaining('north gate') })
+    s.flags['tale.road-r1'] = 0
+    expect(nextObjective(s)).toMatchObject({ kind: 'ward', en: expect.stringContaining('Any two') })
+    s.flags['tale.road-r1'] = 1
+    expect(nextObjective(s)).toMatchObject({ kind: 'ward', en: expect.stringContaining('Take two') })
+    s.flags[wardFlag(1)] = 1
+    expect(nextActivity(s)?.id).toBe('r1-boss')
+    s.progress['r1-boss'] = passed
+    expect(nextActivity(s, 1)?.id).toBe('r2-words-1')
+  })
+
+  it('follows every region through the Void Dragon before offering optional mastery', () => {
+    const s = freshState()
+    for (const region of REGIONS) {
+      for (const a of activitiesFor(region.id)) {
+        if (a.stage === 'mastery' && a.id !== 'r5-dragon') continue
+        if (a.stage === 'boss') {
+          expect(nextObjective(s)).toMatchObject({ kind: 'ward', activity: { id: a.id } })
+          s.flags[wardFlag(region.id)] = 1
+        }
+        expect(nextActivity(s)?.id).toBe(a.id)
+        expect(activityUnlocked(s, a)).toBe(true)
+        s.progress[a.id] = passed
+      }
+    }
+    expect(nextActivity(s)?.id).toBe('r1-mastery')
+    expect(nextActivity(s, 2)?.id).toBe('r2-mastery')
+    for (const a of ACTIVITIES) s.progress[a.id] = passed
+    expect(nextObjective(s).kind).toBe('complete')
   })
 })

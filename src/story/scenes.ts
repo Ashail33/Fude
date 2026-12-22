@@ -139,7 +139,7 @@ const S: Scene[] = [
       { who: 'child', emote: '…', jp: 'かんばんの じが、きえちゃった…', en: 'But the letters on the signs are fading…' },
       { enter: 'merchant', pause: 300 },
       { who: 'merchant', emote: '♪', jp: 'いらっしゃいませ！', en: 'Welcome! I’m Mina, the spell merchant. Want a spell? Just ask me politely with ください (please).' },
-      { who: 'fude', jp: 'がんばりましょう！', en: 'Learn the kana, collect words, and the village will light up again. がんばりましょう: let’s do our best!' },
+      { who: 'fude', jp: 'まずは ちょうろうの いえで、いつつの ことばを おぼえよう！', en: 'Start with five words. Tap Your First Spell, or visit the Elder in the house to the northwest.' },
     ],
   },
   {

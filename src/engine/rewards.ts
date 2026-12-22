@@ -40,9 +40,11 @@ export const EFFECTS: SpellEffect[] = [
   { id: 'moon', name: 'Moonfall', emoji: ['🌙', '⭐', '🌟'], unlock: { kind: 'boss', activityId: 'r4-boss' } },
 ]
 
-/** XP required to reach `level` (level 1 = 0 XP). Gentle quadratic curve. */
+// A first clear at 3/5 earns 51 XP. Grow the gaps until the original
+// curve takes over at level 6 (1,200 XP), where auto immersion can begin.
+const EARLY_XP = [0, 50, 175, 400, 750]
 export function xpForLevel(level: number): number {
-  return Math.round(60 * (level - 1) * (level + 2) * 0.5)
+  return EARLY_XP[level - 1] ?? Math.round(30 * (level - 1) * (level + 2))
 }
 
 export function levelForXp(xp: number): number {

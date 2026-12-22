@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { GameFrame, Intro, Jp, Progress, SpeakButton, T, useAnswerTimer, useBurst, useFlash } from '../components/ui'
-import { atOrBefore, regionRank } from '../data/journey'
-import { getWord, VOCAB, type Word } from '../data/vocab'
+import { regionRank } from '../data/journey'
+import { getWord, type Word } from '../data/vocab'
 import { item } from '../engine/items'
-import { distractors, shuffle } from '../engine/random'
+import { buildSteps, CHUNK, secondChance } from './lessonSteps'
+import { xpForLevel } from '../engine/rewards'
 import { sfx } from '../engine/sfx'
 import { speak } from '../engine/speech'
 import type { Review } from '../engine/srs'
@@ -13,31 +14,14 @@ import { PixelSprite } from '../art'
 import { Portrait } from './pixel'
 import './Lesson.css'
 
-type Step = { kind: 'meet'; word: Word } | { kind: 'quiz'; word: Word; dir: 'jp-en' | 'en-jp'; options: Word[] }
-
-const CHUNK = 5
-
-/** Build the lesson: meet words in chunks of five, each chunk followed by a quiz. */
-export function buildSteps(words: Word[]): Step[] {
-  const steps: Step[] = []
-  for (let i = 0; i < words.length; i += CHUNK) {
-    const chunk = words.slice(i, i + CHUNK)
-    chunk.forEach((word) => steps.push({ kind: 'meet', word }))
-    shuffle(chunk).forEach((word, j) => {
-      const dir = j % 2 === 0 ? 'jp-en' : 'en-jp'
-      // Distractors from the same part of speech where possible.
-      const pool = VOCAB.filter((w) => w.pos === word.pos && (atOrBefore(w.region, word.region) || regionRank(w.region) <= 2))
-      const options = shuffle([word, ...distractors(pool.length >= 4 ? pool : VOCAB, word, 3, (w) => w.en)])
-      steps.push({ kind: 'quiz', word, dir, options })
-    })
-  }
-  return steps
-}
-
 export default function Lesson({ activity, params, onFinish, onExit }: GameProps<'lesson'>) {
   const p = usePlayer()
-  const words = useMemo(() => params.wordIds.map(getWord), [params.wordIds])
-  const steps = useMemo(() => buildSteps(words), [words])
+  const village = activity.region === 1
+  const [words] = useState(() => params.wordIds.map(getWord))
+  const [steps] = useState(() => buildSteps(words, village))
+  const [retry, setRetry] = useState<ReturnType<typeof secondChance> | null>(null)
+  const advanceTimer = useRef<number | undefined>(undefined)
+  useEffect(() => () => clearTimeout(advanceTimer.current), [])
   const [started, setStarted] = useState(false)
   const [i, setI] = useState(0)
   const [picked, setPicked] = useState<string | null>(null)
@@ -45,9 +29,11 @@ export default function Lesson({ activity, params, onFinish, onExit }: GameProps
   const [score, setScore] = useState(0)
   const [burst, fire] = useBurst()
   const [flashCls, flash] = useFlash()
-  const step = steps[i]
-  const elapsed = useAnswerTimer(i)
-  const quizCount = steps.filter((s) => s.kind === 'quiz').length
+  const round = retry ?? steps
+  const step = round[i]
+  const elapsed = useAnswerTimer(step)
+  const target = Math.ceil(words.length * 0.6)
+  const correcting = village && step.kind === 'quiz' && !!picked && picked !== step.word.id
 
   useEffect(() => {
     if (started && step?.kind === 'meet') void speak(step.word.kana)
@@ -55,9 +41,19 @@ export default function Lesson({ activity, params, onFinish, onExit }: GameProps
 
   const next = (newReviews = reviews, newScore = score) => {
     setPicked(null)
-    if (i + 1 >= steps.length) {
-      onFinish({ score: newScore, maxScore: quizCount, reviews: newReviews })
-    } else setI(i + 1)
+    if (i + 1 < round.length && !(retry && newScore >= target)) {
+      setI(i + 1)
+    } else if (village && !retry && newScore < target) {
+      // Give each missed word one more chance. Stop as soon as the
+      // learner has earned a clear, keeping both attempts in the SRS.
+      setRetry(secondChance(steps, newReviews))
+      setI(0)
+    } else {
+      onFinish({
+        score: newScore, maxScore: words.length, reviews: newReviews,
+        notes: retry ? [`Recalled ${newScore} of ${words.length} words including second tries.`] : undefined,
+      })
+    }
   }
 
   const answer = (w: Word) => {
@@ -77,13 +73,18 @@ export default function Lesson({ activity, params, onFinish, onExit }: GameProps
       sfx.wrong()
       flash('bad')
     }
-    setTimeout(() => next(r, s), correct ? 700 : 1600)
+    if (village && !correct) {
+      void speak(step.word.kana)
+      return
+    }
+    advanceTimer.current = window.setTimeout(() => next(r, s), correct ? 700 : 1600)
   }
 
   useEffect(() => {
     if (!started || !step) return
     const onKey = (e: KeyboardEvent) => {
-      if (step.kind === 'meet' && (e.key === 'Enter' || e.key === ' ')) {
+      if (e.repeat || (e.target instanceof HTMLButtonElement && e.target.classList.contains('btn-icon'))) return
+      if ((step.kind === 'meet' || correcting) && (e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault()
         next()
       }
@@ -103,7 +104,10 @@ export default function Lesson({ activity, params, onFinish, onExit }: GameProps
           title={activity.title}
           jp={activity.jp}
           onStart={() => setStarted(true)}
-          lines={[
+          lines={village ? [
+            `Meet ${words.length} words, five at a time. Take as long as you like.`,
+            `Recall ${target} to pass. If you need another try, we’ll revisit just the words you missed.`,
+          ] : [
             `You will meet ${words.length} new words of power, ${CHUNK} at a time.`,
             'Listen to each one, then prove you remember it in a short trial.',
             'Words you struggle with will return more often in future adventures.',
@@ -112,7 +116,9 @@ export default function Lesson({ activity, params, onFinish, onExit }: GameProps
           <div className="lesson-teacher">
             <Portrait id={regionRank(activity.region) <= 2 ? 'elder' : 'fude'} scale={4} ground={regionRank(activity.region) <= 2 ? 'grass' : 'tatami'} />
             <p className="lesson-teacher-say">
-              <T en="Here are today's words of power." jp="きょうの ことばは これだよ。" />
+              {activity.id === 'r1-first-spell' && !p.progress[activity.id]?.stars && p.xp < xpForLevel(2)
+                ? <T en="Finish this lesson to reach level 2!" jp="クリアすると レベル２に なるよ！" />
+                : <T en="Here are today's words of power." jp="きょうの ことばは これだよ。" />}
             </p>
           </div>
           <div className="lesson-preview">
@@ -127,9 +133,12 @@ export default function Lesson({ activity, params, onFinish, onExit }: GameProps
     )
 
   return (
-    <GameFrame title={activity.title} jp={activity.jp} onExit={onExit} right={<span className="chip">✦ {score}</span>}>
-      <Progress value={i} max={steps.length} />
-      <div className={`card lesson-card ${flashCls}`} key={i}>
+    <GameFrame title={activity.title} jp={activity.jp} onExit={onExit} right={<span className="chip">✦ {score}/{words.length}</span>}>
+      {retry && <p className="lesson-retry" role="status">
+        <T en={`Second chance · Recall ${target - score} more to pass`} jp={`もういちど・あと${target - score}もんで クリア！`} />
+      </p>}
+      <Progress value={i} max={round.length} />
+      <div className={`card lesson-card ${flashCls}`} key={`${!!retry}-${i}`}>
         {burst}
         {step.kind === 'meet' ? (
           <div className="lesson-meet pop">
@@ -177,11 +186,20 @@ export default function Lesson({ activity, params, onFinish, onExit }: GameProps
                 return (
                   <button type="button" key={w.id} className={`choice ${state} ${step.dir === 'en-jp' ? 'choice-jp' : ''}`} disabled={!!picked} onClick={() => answer(w)}>
                     <span className="choice-key">{n + 1}</span>
-                    {step.dir === 'jp-en' ? w.en : w.jp}
+                    {step.dir === 'jp-en' ? w.en : village ? <Jp text={w.jp} reading={w.kana} /> : w.jp}
                   </button>
                 )
               })}
             </div>
+            {correcting && (
+              <div className="lesson-correction" role="status">
+                <span>{step.word.emoji} <Jp text={step.word.jp} reading={step.word.kana} /> = {step.word.en}</span>
+                <SpeakButton text={step.word.kana} />
+                <button type="button" className="btn btn-primary" onClick={() => next()}>
+                  <T en="Continue" jp="つぎへ" /> →
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

@@ -123,3 +123,21 @@
   background: var(--win-bg);
   border: 2px solid var(--win-border);
 }
+
+.lesson-correction,
+.lesson-retry {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--accent);
+  text-align: center;
+  font-weight: 700;
+}
+
+.lesson-correction {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}

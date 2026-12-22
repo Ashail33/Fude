@@ -189,6 +189,17 @@ export function listeningChoices(answer: Word, pool: readonly Word[], n = 4): Wo
 
 export type Difficulty = 1 | 2 | 3
 
+/** The intro, live result and award should all describe the same win. */
+export function defenseOutcome(reachedGoal: boolean, clean: number, resolved: number) {
+  if (!reachedGoal) return 'lose'
+  return clean >= Math.ceil(resolved * 0.6) ? 'win' : 'practice'
+}
+
+/** In the village, losing the last heart means a clear is no longer possible. */
+export function listeningHearts(region: number, rounds: number) {
+  return region === 1 ? rounds - Math.ceil(rounds * 0.6) + 1 : 3
+}
+
 export interface DefenseTuning {
   hearts: number
   /** Base fall speed, percent of the sky per second. */

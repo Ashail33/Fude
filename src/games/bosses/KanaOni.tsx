@@ -1,10 +1,6 @@
 import { useState } from 'react'
 import type { GameProps } from '../types'
-import type { Kana } from '../../data/kana'
-import type { Word } from '../../data/vocab'
-import { item } from '../../engine/items'
 import { speak } from '../../engine/speech'
-import { weakness } from '../../engine/srs'
 import { getState } from '../../engine/store'
 import { sample } from '../../engine/random'
 import { KanaInput, T, useAnswerTimer } from '../../components/ui'
@@ -12,7 +8,7 @@ import { type StripCell } from '../pixel'
 import { tintFilter } from '../pixelHooks'
 import { BossArena, ChoiceGrid, Feedback, TimerBar } from './BossArena'
 import { hasFinePointer, useBossBattle } from './battle'
-import { checkKanaRomaji, createDeck, isAccepted, kanaPool, kanaQuestion, kanaWordPool, kanaWordQuestion, type KanaQ, type KanaWordQ } from './bossLogic'
+import { checkKanaRomaji, isAccepted, kanaPool, kanaQuestion, kanaWordQuestion, oniRound, type KanaQ, type KanaWordQ } from './bossLogic'
 import './bosses.css'
 
 type Q = { kind: 'kana'; q: KanaQ; timed: boolean } | { kind: 'word'; q: KanaWordQ }
@@ -27,15 +23,13 @@ const TAUNTS = [
   { jp: 'はやく！ はやく！', en: 'Faster! Faster!' },
 ]
 
-const w = (id: string) => weakness(getState().srs[id])
-
 export default function KanaOni({ activity, params, onFinish, onExit }: GameProps<'boss-kana'>) {
   const script = params.script
   const [pool] = useState(() => kanaPool(script))
-  const [decks] = useState(() => ({
-    kana: createDeck<Kana>(pool, (k) => w(item.kana(k.char))),
-    word: createDeck<Word>(kanaWordPool(), (x) => w(item.word(x.id))),
-  }))
+  const [decks] = useState(() => {
+    const p = getState()
+    return oniRound(pool, p.srs, p.progress[activity.id])
+  })
   const [orbit] = useState(() => sample(pool, 6).map((k) => k.char))
   const [q, setQ] = useState<Q | null>(null)
   const [typed, setTyped] = useState('')
@@ -43,14 +37,14 @@ export default function KanaOni({ activity, params, onFinish, onExit }: GameProp
 
   const battle = useBossBattle({
     maxHp: 12,
-    hearts: 5,
+    hearts: decks.hearts,
     phaseAt: [8, 4],
     onFinish,
     onNext: (ph) => {
       setReveal(null)
       setTyped('')
       if (ph === 1) setQ({ kind: 'word', q: kanaWordQuestion(decks.word.next(), script) })
-      else setQ({ kind: 'kana', q: kanaQuestion(decks.kana.next(), pool), timed: ph === 2 })
+      else setQ({ kind: 'kana', q: kanaQuestion((ph === 2 ? decks.rapid : decks.kana).next(), pool), timed: ph === 2 })
     },
   })
   const elapsed = useAnswerTimer(battle.turn)
@@ -63,16 +57,19 @@ export default function KanaOni({ activity, params, onFinish, onExit }: GameProp
     else ok = picked !== null && isAccepted(q.q, picked)
     setReveal({ picked, ok })
     if (ok) void speak(q.kind === 'kana' ? q.q.char : q.q.shown)
-    else if (q.kind === 'kana') decks.kana.requeue(pool.find((k) => k.char === q.q.char)!)
+    else if (q.kind === 'kana') {
+      const deck = q.timed ? decks.rapid : decks.kana
+      deck.requeue(pool.find((k) => k.char === q.q.char)!)
+    }
     battle.resolve(ok, [{ itemId: q.q.itemId, correct: ok, ms }], { heroic: [q.q.itemId], delay: ok ? (q.kind === 'kana' && q.timed ? 600 : 900) : 2000 })
   }
 
   const phase = battle.phase
   const lines = [
-    'The Kana Oni hurls characters at you. Read each one to strike back.',
+    decks.preview.length ? `Warm up with ${decks.preview.map((k) => `${k.char} ${k.romaji}`).join(' · ')}` : 'The Kana Oni hurls characters at you. Read each one to strike back.',
     'Phase 1: tap the romaji — or type it and press Enter.',
     'Phase 2: whole words! Choose their meaning.',
-    'Phase 3: rapid fire — 3 seconds per kana. Every miss costs a heart.',
+    `Phase 3: ${decks.preview.length ? 'the same four kana' : 'rapid fire'}, ${decks.seconds} seconds each. Every miss costs a heart.`,
   ]
 
   const sprite = (
@@ -109,7 +106,7 @@ export default function KanaOni({ activity, params, onFinish, onExit }: GameProp
     >
       {q?.kind === 'kana' && (
         <>
-          {q.timed && <TimerBar ms={3000} active={!reveal && !battle.busy} id={battle.turn} onTimeout={() => answer(null)} />}
+          {q.timed && <TimerBar ms={decks.seconds * 1000} active={!reveal && !battle.busy} id={battle.turn} onTimeout={() => answer(null)} />}
           <div className="ba-prompt">
             <div className="ba-prompt-label">
               <T en="The oni throws a kana — what is it?" jp="このかなは？" />

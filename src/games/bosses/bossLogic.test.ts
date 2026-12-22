@@ -3,6 +3,8 @@ import { HIRAGANA, KATAKANA } from '../../data/kana'
 import { RECIPES } from '../../data/kanji'
 import { ADJECTIVES, conjugate, FORGE_SENTENCES, PARTICLE_QUESTIONS, type AdjForm } from '../../data/sentences'
 import { VOCAB } from '../../data/vocab'
+import { newCard, review } from '../../engine/srs'
+import { seeded } from '../../engine/random'
 import { BLIND_PARTICLE_SETS, CHIMERA_TURNS, SENTENCE_TRAPS, SKINS } from './bossData'
 import {
   acceptedSentences,
@@ -27,6 +29,7 @@ import {
   kanaWordQuestion,
   kanjiWordQuestion,
   meaningQuestion,
+  oniRound,
   orderPool,
   orderQuestion,
   particleAccepted,
@@ -83,6 +86,32 @@ describe('createDeck', () => {
 })
 
 describe('Kana Oni', () => {
+  it('previews four practised kana and draws the same set for rapid fire', () => {
+    const known = HIRAGANA.slice(12, 21).map((k) => `k:${k.char}`)
+    const srs = Object.fromEntries(known.map((id) => [id, review(newCard(id), { itemId: id, correct: true })]))
+    const round = oniRound(HIRAGANA, srs, undefined, seeded(21))
+    const preview = new Set(round.preview)
+    expect(preview.size).toBe(4)
+    for (const k of preview) expect(known).toContain(`k:${k.char}`)
+    for (const deck of [round.kana, round.rapid]) {
+      expect(new Set(Array.from({ length: 4 }, () => deck.next()))).toEqual(preview)
+    }
+    expect(round.seconds).toBe(5)
+    expect(round.hearts).toBe(5)
+  })
+  it('teaches missing kana on sparse saves and caps retry help until the first clear', () => {
+    const retry = oniRound(HIRAGANA, {}, { stars: 0, plays: 1 })
+    expect(retry.preview).toHaveLength(4)
+    expect(retry.seconds).toBe(6)
+    expect(retry.hearts).toBe(6)
+    const later = oniRound(HIRAGANA, {}, { stars: 0, plays: 20 })
+    expect(later.seconds).toBe(7)
+    expect(later.hearts).toBe(7)
+    const replay = oniRound(HIRAGANA, {}, { stars: 1, plays: 20 })
+    expect(replay.preview).toHaveLength(0)
+    expect(replay.seconds).toBe(3)
+    expect(replay.hearts).toBe(5)
+  })
   it('accepts standard and alternative romaji, rejects wrong', () => {
     expect(checkKanaRomaji('し', 'shi')).toBe(true)
     expect(checkKanaRomaji('し', 'SI ')).toBe(true)

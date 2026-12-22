@@ -954,3 +954,30 @@
     transform: scale(0.8);
   }
 }
+
+.ow-starter {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  font: inherit;
+  color: var(--gold, #f7c948);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ow-starter .bi-line {
+  text-align: left;
+}
+
+@media (max-width: 580px) {
+  .ow-starter {
+    top: 56px;
+    left: 0;
+    transform: none;
+  }
+}

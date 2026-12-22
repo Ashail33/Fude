@@ -283,9 +283,13 @@ export function enemyCount(rng: Rng, region: number): number {
   return 1
 }
 
-export function rollEnemies(region: number, rng: Rng = Math.random): EnemySprite[] {
+/** Only for random encounters before the first boss. */
+export type VillagePace = 'starter' | 'practice'
+
+export function rollEnemies(region: number, rng: Rng = Math.random, pace?: VillagePace): EnemySprite[] {
   const pool = REGION_POOLS[clampRegion(region)]
-  const n = enemyCount(rng, region)
+  const cap = pace === 'starter' ? 1 : pace === 'practice' ? 2 : 3
+  const n = Math.min(cap, enemyCount(rng, region))
   return Array.from({ length: n }, () => pool[Math.floor(rng() * pool.length)])
 }
 
@@ -294,8 +298,10 @@ export function makeEnemies(ids: EnemySprite[], region: number): BEnemy[] {
   const counts = new Map<string, number>()
   ids.forEach((id) => counts.set(id, (counts.get(id) ?? 0) + 1))
   const seen = new Map<string, number>()
-  // Groups hit softer per monster so a pack of three stays fair.
-  const group = [1, 1, 0.8, 0.66][Math.min(3, ids.length)]
+  // From the Shrine on, a whole pack shares 120% of one enemy's base
+  // attack. A direct story run reaches these fights well below level 29.
+  const size = Math.min(3, ids.length)
+  const group = r >= 4 && size > 1 ? 1.2 / size : [1, 1, 0.8, 0.66][size]
   return ids.slice(0, 3).map((id, uid) => {
     const def = ENEMY_DEFS[id]
     const k = seen.get(id) ?? 0
@@ -584,14 +590,15 @@ export function pickWord(pool: readonly Word[], srs: Record<string, SrsCard>, re
 }
 
 /** Choose a format: new/weak words get recognition; stronger ones get recall and listening. */
-export function pickKind(w: Word, card: SrsCard | undefined, now: number, opts: { listen: boolean }, rng: Rng = Math.random): QuestionKind {
+export function pickKind(w: Word, card: SrsCard | undefined, now: number, opts: { listen: boolean; pace?: VillagePace }, rng: Rng = Math.random): QuestionKind {
   const st = strength(card, now)
   const seen = !!card && card.seen > 0
+  const listen = opts.listen && (!opts.pace || (opts.pace === 'practice' && !!card?.reps))
   const kinds: [QuestionKind, number][] = [
     ['meaning', seen ? 3 : 6],
     ['reverse', seen ? 3 : 3],
-    ['reading', seen && hasKanji(w.jp) ? 1.5 + st * 2 : 0],
-    ['listen', opts.listen ? (seen ? 2 : 1) : 0],
+    ['reading', !opts.pace && card?.reps && hasKanji(w.jp) ? 1.5 + st * 2 : 0],
+    ['listen', listen ? (seen ? 2 : 1) : 0],
   ]
   const total = kinds.reduce((a, [, x]) => a + x, 0)
   let r = rng() * total
@@ -641,14 +648,21 @@ export function makeQuestion(word: Word, kind: QuestionKind, pool: readonly Word
 export function nextQuestion(
   region: number,
   srs: Record<string, SrsCard>,
-  opts: { listen: boolean; avoid?: string[]; now?: number },
+  opts: { listen: boolean; avoid?: string[]; now?: number; pace?: VillagePace },
   rng: Rng = Math.random,
 ): Question {
   const now = opts.now ?? Date.now()
-  const pool = battlePool(region)
-  const w = pickWord(pool, srs, region, now, opts.avoid, rng)
+  const all = battlePool(region)
+  // After First Spell, both the prompt and the decoys come from practice.
+  // Old saves lacking review history can still use the five starter words.
+  const seen = opts.pace ? all.filter((w) => srs[item.word(w.id)]?.seen > 0) : all
+  const pool = seen.length >= 3 ? seen : all.slice(0, 5)
+  const avoid = opts.avoid?.slice(1 - pool.length)
+  const w = pickWord(pool, srs, region, now, avoid, rng)
   const kind = pickKind(w, srs[item.word(w.id)], now, opts, rng)
-  return makeQuestion(w, kind, pool, region, rng)
+  const q = makeQuestion(w, kind, pool, region, rng)
+  if (opts.pace) q.limitMs = opts.pace === 'starter' ? 15000 : 12000
+  return q
 }
 
 /** Check a typed reading (romaji-converted kana, katakana ok, punctuation ignored). */

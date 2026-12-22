@@ -18,7 +18,7 @@ import { playJingle, playMusic } from '../engine/music'
 import { sfx } from '../engine/sfx'
 import { canSpeak, speak } from '../engine/speech'
 import { voices } from '../engine/voice'
-import { addItem, getState, grantRewards, immersionOf, level, recordReviews, usePlayer, type ImmersionLevel } from '../engine/store'
+import { addItem, getState, grantRewards, immersionOf, isPassed, level, recordReviews, usePlayer, type ImmersionLevel } from '../engine/store'
 import Backdrop from './Backdrop'
 import { addBonus, dojoBlessing } from '../arcade/story'
 import { bonuses } from '../engine/hamlet'
@@ -48,6 +48,7 @@ import {
   type Line,
   type Question,
   type Rewards,
+  type VillagePace,
 } from './logic'
 import { bsfx } from './sound'
 import './Battle.css'
@@ -158,10 +159,14 @@ export default function Battle({ region, enemies, onEnd }: BattleProps) {
   const imm = immersionOf(player)
   const reg = clampRegion(region)
   const isBoss = !!enemies?.includes('dragon')
+  const pace: VillagePace | undefined = reg === 1 && !enemies?.length && !isPassed(player, 'r1-boss')
+    ? isPassed(player, 'r1-words-2') ? 'practice' : 'starter'
+    : undefined
+  const showRomaji = pace === 'starter' && player.settings.showRomaji
 
   const initial = useMemo(() => {
     const s = getState()
-    const ids = enemies?.length ? enemies.slice(0, 3) : rollEnemies(reg)
+    const ids = enemies?.length ? enemies.slice(0, 3) : rollEnemies(reg, Math.random, pace)
     return createBattle(reg, level(s), ids, s.name || 'あなた', addBonus(bonuses(s.hamlet), dojoBlessing(s)))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -690,7 +695,7 @@ export default function Battle({ region, enemies, onEnd }: BattleProps) {
 
   // ─── Word challenge (たたかう) ─────────────────────────────────────────
   const startQuestion = () => {
-    const nq = nextQuestion(reg, getState().srs, { listen: listenOk, avoid: recent.current })
+    const nq = nextQuestion(reg, getState().srs, { listen: listenOk, avoid: recent.current, pace })
     recent.current = [...recent.current.slice(-5), nq.word.id]
     setQ(nq)
     setPicked(null)
@@ -1011,6 +1016,7 @@ export default function Battle({ region, enemies, onEnd }: BattleProps) {
           {q.kind === 'meaning' && (
             <span className="bt-q-big">
               <Ruby text={w.jp} reading={w.kana} />
+              {showRomaji && <small className="bt-en-sm"> {w.romaji}</small>}
             </span>
           )}
           {q.kind === 'reverse' && (
@@ -1053,6 +1059,7 @@ export default function Battle({ region, enemies, onEnd }: BattleProps) {
                   <span className="bt-cur">▶</span>
                   <span className="bt-key">{i + 1}</span>
                   {q.kind === 'meaning' ? <span>{c.en}</span> : q.kind === 'listen' && imm >= 2 ? <span lang="ja">{c.jp}</span> : <Ruby text={c.jp} reading={c.kana} />}
+                  {showRomaji && q.kind === 'reverse' && <small className="bt-en-sm"> {c.romaji}</small>}
                 </button>
               )
             })}

@@ -137,10 +137,6 @@ export function ensureQuests(s: PlayerState): void {
   setState((st) => ({ ...st, quests: { day, list } }))
 }
 
-export function completeQuest(id: string) {
-  setState((s) => ({ ...s, quests: { ...s.quests, list: s.quests.list.map((q) => (q.id === id ? { ...q, done: true } : q)) } }))
-}
-
 export function questActivity(q: Quest): Activity {
   const base = { id: `quest:${q.id}`, region: 0, stage: 'practice' as const, title: q.title, jp: q.storyJp, description: q.story }
   switch (q.game) {

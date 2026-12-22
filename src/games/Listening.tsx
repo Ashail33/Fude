@@ -9,12 +9,11 @@ import { sfx } from '../engine/sfx'
 import { canSpeak, hasJapaneseVoice, speak } from '../engine/speech'
 import { weakness } from '../engine/srs'
 import { getState, usePlayer } from '../engine/store'
-import { listeningChoices, nextWord, safePool } from './recognition'
+import { listeningChoices, listeningHearts, nextWord, safePool } from './recognition'
 import type { CharacterSprite } from '../art'
 import { Portrait } from './pixel'
 import './Listening.css'
 
-const HEARTS = 3
 const NPCS: CharacterSprite[] = ['elder', 'villager-a', 'child', 'priest', 'villager-b', 'merchant', 'innkeeper', 'guard']
 
 interface Round {
@@ -29,13 +28,14 @@ function audioAvailable(): boolean {
 
 export default function Listening({ activity, params, onFinish, onExit }: GameProps<'listening'>) {
   const rounds = Math.max(1, params.rounds || 10)
+  const maxHearts = listeningHearts(activity.region, rounds)
   const player = usePlayer()
   const [pool] = useState(() => safePool(params.wordIds))
   const [phase, setPhase] = useState<'intro' | 'play' | 'end'>('intro')
   const [roundNo, setRoundNo] = useState(0)
   const [round, setRound] = useState<Round | null>(null)
   const [picked, setPicked] = useState<string | null>(null)
-  const [hearts, setHearts] = useState(HEARTS)
+  const [hearts, setHearts] = useState(maxHearts)
   const [correct, setCorrect] = useState(0)
   const [voiceOk, setVoiceOk] = useState(audioAvailable)
   const [speaking, setSpeaking] = useState(false)
@@ -181,7 +181,7 @@ export default function Listening({ activity, params, onFinish, onExit }: GamePr
 
   const right = (
     <>
-      <Hearts value={hearts} max={HEARTS} />
+      <Hearts value={hearts} max={maxHearts} />
     </>
   )
 
@@ -194,7 +194,9 @@ export default function Listening({ activity, params, onFinish, onExit }: GamePr
           lines={[
             'A villager whispers a word. Listen closely.',
             'Choose how it is written (tap, or keys 1–4). Replay with 🔊 or R.',
-            `${rounds} words · ${HEARTS} hearts. Some options sound alike!`,
+            activity.region === 1
+              ? `Get ${Math.ceil(rounds * 0.6)} of ${rounds} words right. Take your time.`
+              : `${rounds} words · ${maxHearts} hearts. Some options sound alike!`,
           ]}
           onStart={begin}
         >

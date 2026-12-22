@@ -17,7 +17,7 @@ import { xpForLevel } from '../engine/rewards'
 import { sfx } from '../engine/sfx'
 import { speak } from '../engine/speech'
 import { strength } from '../engine/srs'
-import { addItem, getState, grantRewards, isPassed, level, markOpened, markScene, recordEpisodes, regionUnlocked, setFlag, setWorldPos, usePlayer, wardOpen, type PlayerState } from '../engine/store'
+import { activityUnlocked, addItem, getState, grantRewards, isPassed, level, markOpened, markScene, recordEpisodes, regionUnlocked, setFlag, setWorldPos, usePlayer, type PlayerState } from '../engine/store'
 import type { Activity } from '../games/types'
 import { fadingAnchors, fadingIn, placeAt } from '../engine/palace'
 import { ensureStories, placesOf } from '../engine/palaceAI'
@@ -27,12 +27,11 @@ import { Cutscene, hasScene } from '../story/Cutscene'
 import { GameMenu } from '../ui/GameMenu'
 import { Bi, Dialog, type Step } from './Dialog'
 import { palaceSteps } from './palaceSteps'
-import { nextActivity } from './progress'
+import { nextActivity, nextObjective } from './progress'
 import { entityAt, OPPOSITE, World } from './engine'
 import { HINT_FLAG as TRAVEL_HINT, isTravelWord, TRAVEL_WORDS, travelReady, travelTaught } from './travel'
 import { TravelMap } from './TravelMap'
 import { castScript, taleLog, entityGhost, entityMoved, entityVisible, fizzle, makeCtx, mapCastScript, storyMarkers, talkScript } from '../story/tales/engine'
-import { roadTale } from '../story/tales/road'
 import { claimCache } from '../arcade/story'
 import type { CacheLoot } from '../arcade/ninja/data'
 import { makeEntities } from './entities'
@@ -112,7 +111,9 @@ function exitLockedFor(ex: Exit): boolean {
 function fudeHint(p: PlayerState, m: GameMap, n: number): Line {
   const due = dueItems(p).length
   const ghosts = ghostIds(p, m).size
-  const next = nextActivity(p, m.spec.region)
+  const objective = nextObjective(p, m.spec.region)
+  if (objective.kind === 'ward' && n % 2 === 0) return objective
+  const next = objective.kind === 'trial' ? objective.activity : undefined
   const options: Line[] = []
   const tale = taleLog(p).find((t) => !t.done)
   if (tale) {
@@ -131,17 +132,13 @@ function fudeHint(p: PlayerState, m: GameMap, n: number): Line {
       if (host.sprite) options.push({ jp: `つぎは『${next.jp}』！ ${where}の ${host.name.jp}に あいに いこう。`, en: `Next: “${next.title}”. Go see the ${host.name.en} — ${whereEn}.` })
       else options.push({ jp: `つぎは『${next.jp}』！ ${where}の「${host.name.jp}」へ いこう。`, en: `Next: “${next.title}”. Head for the ${host.name.en} — ${whereEn}.` })
     }
-  } else if (!wardOpen(p, m.spec.region)) {
-    const road = taleLog(p).find((t) => t.tale.id === roadTale(m.spec.region) && !t.done)
-    if (road) {
-      const st = road.tale.stages[road.stage]
-      options.push({ jp: `『${road.tale.jp}』── ${st.jp}`, en: `“${road.tale.title}”: ${st.en}` })
-    } else options.push({ jp: 'この ちほうの ボスは「しずけさの けっかい」に まもられてる… ボスに はなしかけて みよう！', en: 'This region’s boss hides behind a ward of the Quiet… go and talk to it!' })
+  } else if (objective.kind === 'ward') {
+    options.push(objective)
   } else options.push({ jp: 'すごい！ ぜんぶの しれんを クリアしたね！', en: 'Amazing! You’ve cleared every trial!' })
   if (due > 0) options.push({ jp: `ことばが ${due}こ きえかけてる… メニューの「クエスト」で ふくしゅうしよう！`, en: `${due} words are fading… review them from Quests in the menu!` })
   if (ghosts > 0) options.push({ jp: 'あれ？ なにかが すけて 見える… しらべて みよう！', en: 'Huh? Something here looks see-through… let’s check it!' })
   if (m.spec.id === 'forest') options.push({ jp: 'きの 下を とおれる ばしょが あるかも…？', en: 'Maybe some paths run right under the trees…?' })
-  options.push({ jp: 'たかい くさには まものが いるよ。きを つけてね。', en: 'Monsters lurk in tall grass. Be careful!' })
+  if (m.spec.region !== 1 || isPassed(p, 'r1-first-spell')) options.push({ jp: 'たかい くさには まものが いるよ。きを つけてね。', en: 'Monsters lurk in tall grass. Be careful!' })
   return options[n % options.length]
 }
 
@@ -248,7 +245,7 @@ export default function Overworld() {
       })
       for (const e of ents) placeMoved(e, s)
       Wd.current!.teleport(m, ents, x, y, dir)
-      Wd.current!.encounters = !m.spec.interior
+      Wd.current!.encounters = !m.spec.interior && (m.spec.region !== 1 || isPassed(s, 'r1-first-spell'))
       R.current!.setMap(m)
       setMapId(id)
       playMusic(m.spec.music)
@@ -399,7 +396,11 @@ export default function Overworld() {
 
       // activity hosts & bosses
       if (lines.length) steps.push(say(lines[0]))
-      const acts = (spec.activities ?? []).map((id) => ACTIVITY_BY_ID.get(id)!).filter(Boolean)
+      const hosted = (spec.activities ?? []).map((id) => ACTIVITY_BY_ID.get(id)!).filter(Boolean)
+      // A teacher can offer several lessons. Put the next one first and
+      // retain the usual lock explanation if none are available yet.
+      const open = hosted.filter((a) => activityUnlocked(s, a))
+      const acts = open.length ? open.sort((a, b) => Number(isPassed(s, a.id)) - Number(isPassed(s, b.id))) : hosted
       if (acts.length === 1) steps.push({ kind: 'activity', activity: acts[0], speaker, portrait })
       else if (acts.length > 1)
         steps.push({
@@ -876,6 +877,8 @@ export default function Overworld() {
   const nxt = xpForLevel(lvl + 1)
   const region = REGIONS.find((r) => r.id === map.spec.region)
   const scene = scenes[0]
+  const starter = ACTIVITY_BY_ID.get('r1-first-spell')!
+  const showStarter = !isModal && map.spec.region === 1 && !isPassed(p, starter.id)
 
   return (
     <div className="ow-root">
@@ -897,6 +900,13 @@ export default function Overworld() {
             <span>{p.shards}</span>
           </div>
         </div>
+        {showStarter && (
+          <button type="button" className="win ow-starter" onClick={() => startActivity(starter)}>
+            <Sprite id="fude" scale={2} animate />
+            <Bi line={{ jp: starter.jp, en: starter.title }} />
+            <span aria-hidden>▶</span>
+          </button>
+        )}
         <div className="ow-right">
           <button type="button" className="win ow-menu-btn" onClick={() => setMenu(true)} aria-label="Menu">
             <span className="ow-burger" aria-hidden>
@@ -930,7 +940,7 @@ export default function Overworld() {
         </div>
       </div>
 
-      {banner && (
+      {banner && !showStarter && (
         <div className="ow-banner win" key={banner.key} style={{ ['--region' as string]: region?.color ?? '#f7c948' }}>
           <span className="ow-banner-jp" lang="ja">
             {banner.jp}

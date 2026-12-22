@@ -9,11 +9,12 @@ import { PixelSprite } from '../art'
 import { ITEM_BY_ID, ITEMS } from '../battle/items'
 import { CommandMenu } from '../components/CommandMenu'
 import { GhostRecall } from '../components/GhostRecall'
-import { QuestBoard, ReviewWindow, StatusWindow } from '../components/Journal'
+import { ContinueWindow, QuestBoard, ReviewWindow, StatusWindow } from '../components/Journal'
 import { T } from '../components/ui'
 import { Weave } from '../components/Weave'
 import { activitiesFor, regionMap, REGIONS } from '../data/regions'
 import { getMap } from '../world/maps'
+import { nextObjective } from '../world/progress'
 import { fading, LOCI } from '../engine/palace'
 import { dueItems } from '../engine/quests'
 import { immersionOf, level, regionMastered, regionUnlocked, usePlayer } from '../engine/store'
@@ -50,6 +51,7 @@ export function GameMenu({ onClose, onTravel, onReplay }: GameMenuProps) {
   const nav = useNavigate()
   const [panel, setPanel] = useState<Panel>('status')
   const [focus, setFocus] = useState<'cmd' | 'panel'>('cmd')
+  const objective = nextObjective(p, getMap(p.world.map)?.spec.region)
   const due = dueItems(p).length
   const questsLeft = p.quests.list.filter((q) => !q.done).length
   const bagCount = Object.values(p.bag).reduce((a, b) => a + b, 0) + (p.keyItems?.length ?? 0)
@@ -73,6 +75,9 @@ export function GameMenu({ onClose, onTravel, onReplay }: GameMenuProps) {
 
   const choose = (id: string) => {
     switch (id) {
+      case 'next':
+        if (objective.kind === 'trial') nav(`/play/${objective.activity.id}`)
+        return
       case 'status':
       case 'story':
       case 'chronicle':
@@ -99,6 +104,7 @@ export function GameMenu({ onClose, onTravel, onReplay }: GameMenuProps) {
   }
 
   const commands = [
+    ...(objective.kind === 'trial' ? [{ id: 'next', label: <Label jp="つぎへ" en="Next trial" /> }] : []),
     { id: 'status', label: <Label jp="つよさ" en="Status" /> },
     { id: 'story', label: <Label jp="ものがたり" en="Story" />, hint: activeTales > 0 ? <span className="gm-badge">{activeTales}</span> : undefined },
     { id: 'chronicle', label: <Label jp="きおく" en="Memories" />, hint: owedMemories(p).length ? <span className="gm-badge">!</span> : undefined },
@@ -115,7 +121,13 @@ export function GameMenu({ onClose, onTravel, onReplay }: GameMenuProps) {
   ]
 
   let body: ReactNode
-  if (panel === 'status') body = <StatusWindow big />
+  if (panel === 'status')
+    body = (
+      <>
+        {objective.kind === 'ward' && <ContinueWindow objective={objective} onWorld={onClose} />}
+        <StatusWindow big />
+      </>
+    )
   else if (panel === 'story') body = <StoryPanel />
   else if (panel === 'chronicle') body = <ChroniclePanel onReplay={onReplay} />
   else if (panel === 'palace') body = <PalacePanel />

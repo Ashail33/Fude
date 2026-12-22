@@ -121,7 +121,7 @@ export const GATES: Gate[] = [
       },
     ],
     gather: ['けっかいを やぶる ざいりょうを あつめよう：まつりの ろうそく（やどや）・ちょうちんの かみ（かさの こ）・スミの すみ（たけやぶの どうじょう）', 'Gather what the ward needs: a festival candle (the innkeeper), lantern paper (the umbrella girl) and ink from Master Sumi’s dojo (the bamboo grove)'],
-    bring: ['ふたつ そろったら、ひがしの みちの おにの けっかいへ', 'Take two of them to the oni’s ward on the east road'],
+    bring: ['ふたつ そろったら、むらの きたの もんに いる おにの ところへ', 'Take two of them to the Kana Oni at the north gate of the village.'],
     key: item('lantern', 'Lantern of First Letters', 'はじまりの ちょうちん', 'ちょうちん', '🏮', 'Woven by Fude from a candle, lantern paper and Sumi’s ink. It broke the Quiet’s first ward.'),
     word: 'hi',
   },

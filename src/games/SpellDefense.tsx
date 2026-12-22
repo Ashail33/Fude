@@ -14,6 +14,7 @@ import { PlayerMage, TileStrip, type StripCell } from './pixel'
 import {
   acceptedReadings,
   buildChoices,
+  defenseOutcome,
   defenseTuning,
   elementColor as colorOf,
   fallSpeed,
@@ -101,7 +102,10 @@ export default function SpellDefense({ activity, params, onFinish, onExit }: Gam
   const tuning = defenseTuning(difficulty)
   const [pool] = useState(() => safePool(params.wordIds))
   const [phase, setPhase] = useState<'intro' | 'play' | 'end'>('intro')
-  const [outcome, setOutcome] = useState<'win' | 'lose' | null>(null)
+  const [outcome, setOutcome] = useState<ReturnType<typeof defenseOutcome> | null>(null)
+  const village = activity.region === 1 && difficulty < 3
+  const previous = getState().progress[activity.id]
+  const extraTime = village && !!previous?.plays && !previous.stars
   const [input, setInput] = useState('')
   const [shake, setShake] = useState(false)
   const [hurt, setHurt] = useState(false)
@@ -156,11 +160,13 @@ export default function SpellDefense({ activity, params, onFinish, onExit }: Gam
   )
 
   const finish = useCallback(
-    (win: boolean) => {
+    (reachedGoal: boolean) => {
       const s = g.current
       if (s.over) return
       s.over = true
-      setOutcome(win ? 'win' : 'lose')
+      const result = defenseOutcome(reachedGoal, s.clean, s.resolved)
+      const win = result === 'win'
+      setOutcome(result)
       setPhase('end')
       if (win) sfx.win()
       else sfx.lose()
@@ -170,10 +176,12 @@ export default function SpellDefense({ activity, params, onFinish, onExit }: Gam
         onFinishRef.current({
           score: s.clean,
           maxScore: Math.max(1, s.resolved),
-          passed: win ? undefined : false,
+          passed: win,
           reviews: s.reviews,
           notes: [
-            win ? `The village is safe! ${s.destroyed} blocks destroyed.` : `The village fell after ${s.destroyed} of ${goal} blocks.`,
+            win ? `The village is safe! ${s.destroyed} blocks destroyed.`
+              : reachedGoal ? `All ${goal} blocks cleared. Aim for 60% on the first cast.`
+                : `Out of hearts after ${s.destroyed} of ${goal} blocks. Stop them before they land.`,
             `${s.clean} destroyed on the first cast · ${s.landed} landed`,
           ],
         })
@@ -202,7 +210,7 @@ export default function SpellDefense({ activity, params, onFinish, onExit }: Gam
         word,
         x,
         y: 0,
-        speed: fallSpeed(difficulty, s.destroyed) * (0.9 + Math.random() * 0.2),
+        speed: fallSpeed(difficulty, s.destroyed) * (0.9 + Math.random() * 0.2) * (extraTime ? 0.8 : 1),
         state: 'fall',
         failed: false,
         revealUntil: 0,
@@ -214,7 +222,7 @@ export default function SpellDefense({ activity, params, onFinish, onExit }: Gam
       s.last = block
       s.nextSpawnAt = difficulty === 3 ? now + spawnDelay(difficulty, s.destroyed) : Infinity
     },
-    [difficulty, pool],
+    [difficulty, pool, extraTime],
   )
 
   const land = useCallback(
@@ -309,12 +317,15 @@ export default function SpellDefense({ activity, params, onFinish, onExit }: Gam
       b.failed = true
       b.revealUntil = now + 1500
       if (pickedId) b.wrongPicks = [...b.wrongPicks, pickedId]
-      // The misfire feeds the block: it surges toward the village and speeds up.
-      b.y = Math.min(96, b.y + 12)
-      b.speed *= 1.2
+      // Give a learner time to read the correction before trying again.
+      if (village) b.y = Math.min(b.y, 65)
+      else {
+        b.y = Math.min(96, b.y + 12)
+        b.speed *= 1.2
+      }
       later(() => rerender(), 1520)
     },
-    [later],
+    [later, village],
   )
 
   const current = (): Block | undefined => g.current.blocks.find((b) => b.state === 'fall')
@@ -403,10 +414,12 @@ export default function SpellDefense({ activity, params, onFinish, onExit }: Gam
 
   const introLines =
     difficulty === 1
-      ? ['Enchanted objects fall toward the village.', 'Cast the matching Japanese spell (tap it, press 1–4, or type the reading).', `Each block that lands costs a heart. Destroy ${goal} to win.`]
+      ? ['Enchanted objects fall toward the village.', 'Cast the matching Japanese spell (tap it, press 1–4, or type the reading).', `Each block that lands costs a heart. Destroy ${goal} blocks. Get 60% right on the first cast.`]
       : difficulty === 2
-        ? ['Japanese words fall toward the village.', 'Cast their meaning: pick the English (1–4) or type it.', `Blocks fall faster now. Destroy ${goal} to win.`]
-        : ['A storm of kana! Several blocks fall at once.', 'Type the reading (romaji turns into kana) to blast the matching block.', `Misfires make blocks surge. Destroy ${goal} to win.`]
+        ? ['Japanese words fall toward the village.', 'Cast their meaning: pick the English (1–4) or type it.', `Blocks fall faster now. Destroy ${goal} blocks. Get 60% right on the first cast.`]
+        : ['A storm of kana! Several blocks fall at once.', 'Type the reading (romaji turns into kana) to blast the matching block.', `Misfires make blocks surge. Destroy ${goal} blocks. Get 60% right on the first cast.`]
+
+  if (extraTime) introLines.push('Fude has slowed the blocks for this attempt.')
 
   if (phase === 'intro') {
     return (
@@ -493,6 +506,11 @@ export default function SpellDefense({ activity, params, onFinish, onExit }: Gam
               <>
                 <span lang="ja">むらをまもった！</span>
                 <small>The village is safe!</small>
+              </>
+            ) : outcome === 'practice' ? (
+              <>
+                <span lang="ja">あとすこし！</span>
+                <small>Blocks cleared! Aim for 60% on the first cast.</small>
               </>
             ) : (
               <>

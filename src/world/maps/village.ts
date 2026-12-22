@@ -68,7 +68,7 @@ export const VILLAGE_ELDER: MapSpec = {
   points: { v: { name: 'door', dir: 'up' } },
   exits: [{ at: '0', to: 'village', point: 'elder', tile: 'carpet' }],
   entities: [
-    { at: '1', id: 've-elder', kind: 'activity', sprite: 'elder', dir: 'down', activities: ['r1-words-1'], name: { jp: 'ちょうろう', en: 'Village Elder' }, lines: [{ jp: 'よく きたな、わかき まほうつかいよ。まずは ことばを まなびなさい。', en: 'Welcome, young mage. First, you must learn your words.' }] },
+    { at: '1', id: 've-elder', kind: 'activity', sprite: 'elder', dir: 'down', activities: ['r1-first-spell', 'r1-words-1'], name: { jp: 'ちょうろう', en: 'Village Elder' }, lines: [{ jp: 'よく きたな、わかき まほうつかいよ。まずは ことばを まなびなさい。', en: 'Welcome, young mage. First, you must learn your words.' }] },
     { at: ')', id: 've-cat', kind: 'npc', sprite: 'cat', dir: 'down', name: { jp: 'ねこ', en: 'Cat' }, lines: [{ jp: 'ごろごろ…', en: 'Purr…' }] },
     { at: '$', id: 've-chest', kind: 'chest', tile: 'chest', chest: { item: 'charm', n: 1 } },
   ],

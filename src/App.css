@@ -1745,3 +1745,10 @@ a.act:hover {
   gap: 8px;
   margin-bottom: 10px;
 }
+
+.results-tip {
+  margin: 12px auto;
+  max-width: 38ch;
+  line-height: 1.5;
+  color: var(--accent);
+}

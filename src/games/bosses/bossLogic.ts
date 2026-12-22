@@ -22,6 +22,7 @@ import {
 import { VOCAB, type Word } from '../../data/vocab'
 import { item } from '../../engine/items'
 import { shuffle } from '../../engine/random'
+import { weakness, type SrsCard } from '../../engine/srs'
 import { BLIND_PARTICLE_SETS, CHIMERA_TURNS, DRAGON_FORMS, SENTENCE_TRAPS, SKINS, type ChimeraTurn, type DragonForm } from './bossData'
 
 // ─── Generic helpers ─────────────────────────────────────────────────────
@@ -113,6 +114,24 @@ export function enClash(a: Word, b: Word): boolean {
 
 export function kanaPool(script: Script | 'both'): Kana[] {
   return script === 'hiragana' ? HIRAGANA : script === 'katakana' ? KATAKANA : ALL_KANA
+}
+
+/** First clears preview four practised kana, then retest them in a new
+ * order under time pressure. Rematches keep the original full deck. */
+export function oniRound(pool: Kana[], srs: Record<string, SrsCard>, progress?: { stars: number; plays: number }, rng = Math.random) {
+  const replay = !!progress?.stars
+  const help = replay ? 0 : Math.min(2, progress?.plays ?? 0)
+  const seen = pool.filter((k) => srs[item.kana(k.char)]?.seen > 0)
+  // Fill gaps on imported saves. The intro teaches these before the test.
+  const available = seen.length >= 4 ? seen : [...new Set([...seen, ...pool])].slice(0, 4)
+  const draw = createDeck(replay ? pool : available, (k) => weakness(srs[item.kana(k.char)]), rng)
+  const preview = replay ? [] : Array.from({ length: 4 }, () => draw.next())
+  const kana = replay ? draw : createDeck(preview, undefined, rng)
+  const rapid = replay ? draw : createDeck(preview, undefined, rng)
+  const words = kanaWordPool()
+  const reviewed = words.filter((w) => srs[item.word(w.id)]?.seen > 0)
+  const word = createDeck(!replay && reviewed.length >= 4 ? reviewed : words, (w) => weakness(srs[item.word(w.id)]), rng)
+  return { preview, kana, rapid, word, seconds: replay ? 3 : 5 + help, hearts: 5 + help }
 }
 
 /** Alternative romanisations accepted when typing (Nihon-shiki etc.). */

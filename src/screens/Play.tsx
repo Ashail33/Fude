@@ -4,21 +4,22 @@ import { FitScreen } from '../components/FitScreen'
 import { StatBar } from '../components/Journal'
 import { useCountUp } from '../components/motion'
 import { PixelStar, T, useBurst } from '../components/ui'
-import { ACTIVITIES, ACTIVITY_BY_ID, REGION_BY_ID } from '../data/regions'
-import { dueItems, completeQuest, featuredToday, FEATURED_MULTIPLIER, questActivity } from '../engine/quests'
+import { ACTIVITY_BY_ID, REGION_BY_ID } from '../data/regions'
+import { dueItems, featuredToday, FEATURED_MULTIPLIER, questActivity } from '../engine/quests'
 import { playJingle } from '../engine/music'
 import { levelForXp, titleFor, xpForLevel } from '../engine/rewards'
 import { sfx } from '../engine/sfx'
-import { activityUnlocked, getState, recordResult, setState, usePlayer, recordEpisodes, type Outcome, type PlayerState } from '../engine/store'
+import { getState, recordResult, usePlayer, recordEpisodes, type Outcome, type PlayerState } from '../engine/store'
 import { gameComponent } from '../games/registry'
 import { owedMemories } from '../story/chronicle'
 import { homeOf, info, LOCI, MEMORY_BY_ITEM, placed } from '../engine/palace'
+import { nextObjective } from '../world/progress'
 import { locateActivity } from '../world/maps'
 import { ensureStories, placesOf } from '../engine/palaceAI'
 import { isChunkError, reloadForNewBuild } from '../engine/staleBuild'
 import type { Activity, GameResult } from '../games/types'
 
-function resolveActivity(path: string): { activity?: Activity; questId?: string } {
+function resolveActivity(path: string): { activity?: Activity } {
   const rest = path.replace(/^\/play\/?/, '')
   if (rest === 'review') {
     const ids = dueItems(getState(), 20)
@@ -55,7 +56,7 @@ function resolveActivity(path: string): { activity?: Activity; questId?: string 
   if (rest.startsWith('quest/')) {
     const qid = rest.slice(6)
     const q = getState().quests.list.find((x) => x.id === qid)
-    return q ? { activity: questActivity(q), questId: qid } : {}
+    return q ? { activity: questActivity(q) } : {}
   }
   return { activity: ACTIVITY_BY_ID.get(rest) }
 }
@@ -89,9 +90,9 @@ export default function Play() {
   const loc = useLocation()
   const nav = useNavigate()
   // Resolve once per route so review/quest params stay stable during play.
-  const { activity, questId } = useMemo(() => resolveActivity(loc.pathname), [loc.pathname])
+  const { activity } = useMemo(() => resolveActivity(loc.pathname), [loc.pathname])
   const [run, setRun] = useState(0)
-  const [outcome, setOutcome] = useState<{ o: Outcome; r: GameResult; questXp: number } | null>(null)
+  const [outcome, setOutcome] = useState<{ o: Outcome; r: GameResult } | null>(null)
   const startedAt = useRef(Date.now())
   // memory-palace items already placed when the game began (to show what's new)
   const placedBefore = useRef(new Set(placedItems(getState())))
@@ -115,21 +116,12 @@ export default function Play() {
         recordEpisodes(items, { map: host.map.spec.id, anchor: host.entityId, how: 'learned', what: activity.title })
         void ensureStories(placesOf(getState(), items))
       }
-      let questXp = 0
-      if (questId && o.stars > 0) {
-        const q = getState().quests.list.find((x) => x.id === questId)
-        if (q && !q.done) {
-          questXp = q.xp
-          completeQuest(questId)
-          setState((s) => ({ ...s, xp: s.xp + q.xp }))
-        }
-      }
       if (o.stars > 0) sfx.win()
       else sfx.lose()
       if (o.levelAfter > o.levelBefore) setTimeout(() => sfx.levelUp(), 600)
-      setOutcome({ o, r, questXp })
+      setOutcome({ o, r })
     },
-    [activity, questId],
+    [activity],
   )
 
   if (!activity)
@@ -148,7 +140,6 @@ export default function Play() {
         activity={activity}
         outcome={outcome.o}
         result={outcome.r}
-        questXp={outcome.questXp}
         newlyPlaced={placedItems(getState()).filter((id) => !placedBefore.current.has(id))}
         onRetry={() => {
           placedBefore.current = new Set(placedItems(getState()))
@@ -179,7 +170,6 @@ function Results({
   activity,
   outcome,
   result,
-  questXp,
   onRetry,
   onBack,
   newlyPlaced = [],
@@ -187,7 +177,6 @@ function Results({
   activity: Activity
   outcome: Outcome
   result: GameResult
-  questXp: number
   onRetry: () => void
   onBack: () => void
   newlyPlaced?: string[]
@@ -197,10 +186,11 @@ function Results({
   const [burst, fire] = useBurst()
   const acc = result.maxScore > 0 ? Math.round((result.score / result.maxScore) * 100) : 100
   const passed = outcome.stars > 0
-  const nextAct = ACTIVITIES.find((a) => a.region === activity.region && activityUnlocked(p, a) && !(p.progress[a.id]?.stars ?? 0))
+  const objective = nextObjective(p, activity.region || undefined)
+  const nextAct = objective.kind === 'trial' ? objective.activity : undefined
   const correct = result.reviews.filter((r) => r.correct).length
   const isBoss = activity.stage === 'boss' || activity.game.startsWith('boss')
-  const gained = outcome.xp + questXp
+  const { xp: gained, questXp } = outcome
   const starsDone = 300 + outcome.stars * STAR_GAP_MS
 
   // XP bar for the current level: fills from where this run started.
@@ -251,12 +241,13 @@ function Results({
       </div>
       <div className="results-xp">
         <StatBar label={`Lv ${xpBar.lvl}`} value={xpFill} max={xpBar.span} kind="xp" />
+        <small><T en={`${xpBar.span - xpBar.to} XP to level ${xpBar.lvl + 1}`} jp={`レベル${xpBar.lvl + 1}まで あと${xpBar.span - xpBar.to} XP`} /></small>
       </div>
       <div className="results-stats">
         <div>
           <strong>{acc}%</strong>
           <span className="muted small">
-            <T en="accuracy" jp="せいかくさ" />
+            <T en="score" jp="スコア" />
           </span>
         </div>
         <div className={xpShown > 0 && xpShown < gained ? 'rolling' : ''}>
@@ -278,10 +269,9 @@ function Results({
           </div>
         )}
       </div>
-      {!passed && (
-        <p className="muted">
-          <T en="Reach 60% to clear this trial. Every attempt still strengthens your grimoire." jp="60%でクリア。" />
-        </p>
+      {!passed && <RetryTip activity={activity} result={result} />}
+      {passed && objective.kind === 'ward' && (
+        <p className="results-tip"><T en={objective.en} jp={objective.jp} /></p>
       )}
       {result.notes?.map((n) => (
         <p key={n} className="muted small">
@@ -330,10 +320,19 @@ function Results({
         ))}
       </div>
       <div className="row results-actions">
-        <button type="button" className="btn" onClick={onRetry}>
-          <T en="Again" jp="もういちど" />
+        <button type="button" className="btn" onClick={onBack}>
+          <T en="Back to world" jp="せかいへ" />
         </button>
-        {outcome.unlockedRegion ? (
+        {passed && (
+          <button type="button" className="btn" onClick={onRetry}>
+            <T en="Again" jp="もういちど" />
+          </button>
+        )}
+        {!passed ? (
+          <button type="button" className="btn btn-primary" onClick={onRetry} autoFocus>
+            <T en="Try again" jp="もういちど" />
+          </button>
+        ) : outcome.unlockedRegion ? (
           <button type="button" className="btn btn-primary" onClick={() => nav(`/region/${outcome.unlockedRegion}`)} autoFocus>
             <T en="Journey onward" jp="すすむ" />
           </button>
@@ -341,14 +340,27 @@ function Results({
           <button type="button" className="btn btn-primary" onClick={() => nav(`/play/${nextAct.id}`)} autoFocus>
             <T en="Next:" jp="つぎ：" /> {nextAct.title}
           </button>
-        ) : (
-          <button type="button" className="btn btn-primary" onClick={onBack} autoFocus>
-            <T en="Continue" jp="つづける" />
-          </button>
-        )}
+        ) : null}
       </div>
     </div>
   )
+}
+
+function RetryTip({ activity, result }: { activity: Activity; result: GameResult }) {
+  const tips: Record<string, [string, string]> = {
+    'r1-shop': ['Ask for each spell with をください, then thank Mina.', '「をください」で たのんで、おれいを いおう。'],
+    'r1-spot': ['Compare the strokes before you tap. A wrong tap costs three seconds.', 'せんを よく みてね。まちがえると ３びょう へるよ。'],
+    'r1-listen': ['Listen again or check the kana before choosing. There’s no timer.', 'もういちど きくか、かなを みよう。じかんは あるよ。'],
+    'r1-boss': ['Read the four warm-up kana aloud before the timed round.', 'はじめの ４もじを こえに だして よもう。'],
+  }
+  const tip = tips[activity.id]
+  if (tip) return <p className="results-tip"><T en={tip[0]} jp={tip[1]} /></p>
+  if (activity.game === 'lesson') {
+    const target = Math.ceil(result.maxScore * 0.6)
+    return <p className="results-tip"><T en={`You recalled ${result.score} words. Aim for ${target} on your next try.`} jp={`${result.score}もん せいかい。つぎは ${target}もん めざそう！`} /></p>
+  }
+  if (result.passed === false) return <p className="results-tip"><T en="Your practice is saved. Try again when you’re ready." jp="れんしゅうを きろくしたよ。また ちょうせんしよう。" /></p>
+  return <p className="results-tip"><T en="Aim for 60% to clear this trial. Your practice is saved." jp="60%でクリア。れんしゅうを きろくしたよ。" /></p>
 }
 
 /** Every memory-palace item the player has placed so far. */

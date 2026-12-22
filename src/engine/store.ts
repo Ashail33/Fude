@@ -180,13 +180,24 @@ export function freshState(): PlayerState {
   }
 }
 
+/** Existing First Words I clears already covered the five starter words.
+ * Preserve the original result, without granting XP or new reviews on load. */
+function restoreSave(parsed: Partial<PlayerState>): PlayerState {
+  const base = freshState()
+  const s = { ...base, ...parsed, settings: { ...base.settings, ...parsed.settings } }
+  const old = s.progress['r1-words-1']
+  if (old?.stars && !s.progress['r1-first-spell']) {
+    s.progress = { ...s.progress, 'r1-first-spell': { ...old } }
+  }
+  return s
+}
+
 function load(): PlayerState {
   try {
     const raw = localStorage.getItem(KEY)
     if (!raw) return freshState()
     const parsed = JSON.parse(raw) as Partial<PlayerState>
-    const base = freshState()
-    return { ...base, ...parsed, settings: { ...base.settings, ...parsed.settings } }
+    return restoreSave(parsed)
   } catch {
     return freshState()
   }
@@ -236,7 +247,7 @@ export function exportSave(): string {
 export function importSave(json: string) {
   const parsed = JSON.parse(json) as PlayerState
   if (parsed.version !== 1 || typeof parsed.srs !== 'object') throw new Error('Not a Kotoba no Mahō save file')
-  setState(() => ({ ...freshState(), ...parsed }))
+  setState(() => restoreSave(parsed))
 }
 
 // ─── Derived helpers ───────────────────────────────────────────────────
@@ -336,12 +347,13 @@ export function wardOpen(s: PlayerState, region: number): boolean {
 
 export function activityUnlocked(s: PlayerState, a: Activity): boolean {
   if (!regionUnlocked(s, a.region)) return false
-  if (a.stage === 'boss' && !isPassed(s, a.id) && !wardOpen(s, a.region)) return false
+  if (isPassed(s, a.id)) return true
+  if (a.stage === 'boss' && !wardOpen(s, a.region)) return false
   const list = activitiesFor(a.region)
   const i = list.findIndex((x) => x.id === a.id)
   if (i <= 0) return true
   // Learn/practice unlock sequentially; everything before must be passed.
-  return isPassed(s, list[i - 1].id)
+  return list.slice(0, i).every((earlier) => isPassed(s, earlier.id))
 }
 
 export function regionMastered(s: PlayerState, region: number): boolean {
@@ -404,7 +416,9 @@ export function recordReviews(reviews: Review[]) {
 export interface Outcome {
   stars: number
   prevStars: number
+  /** Total XP including any one-time quest bonus. */
   xp: number
+  questXp: number
   shards: number
   levelBefore: number
   levelAfter: number
@@ -423,9 +437,15 @@ export function recordResult(activity: Activity, result: GameResult, durationMs:
   const acc = result.maxScore > 0 ? result.score / result.maxScore : 0
 
   const stageBonus = { learn: 1, practice: 1.2, challenge: 1.5, boss: 3, mastery: 2.5 }[activity.stage]
-  const firstClear = stars > 0 && prevStars === 0 ? 1.5 : 1
-  const xp = Math.round((10 + 40 * acc) * stageBonus * firstClear * xpMultiplier)
-  const shards = Math.round(xp / 5) + (stars > prevStars ? (stars - prevStars) * 5 : 0)
+  // Resolve the daily bonus with the run so all level and cosmetic
+  // checks see the same total, including when a quest crosses a threshold.
+  const quest = before.quests.list.find((q) => activity.id === `quest:${q.id}` && !q.done && stars > 0)
+  const questXp = quest?.xp ?? 0
+  const tracked = ACTIVITY_BY_ID.has(activity.id)
+  const firstClear = stars > 0 && prevStars === 0 && (tracked || quest) ? 1.5 : 1
+  const earned = result.maxScore > 0 ? Math.round((10 + 40 * acc) * stageBonus * firstClear * xpMultiplier) : 0
+  const xp = earned + questXp
+  const shards = Math.round(earned / 5) + (tracked && stars > prevStars ? (stars - prevStars) * 5 : 0)
 
   const day = todayKey()
   const yesterday = todayKey(new Date(Date.now() - 86400000))
@@ -446,7 +466,8 @@ export function recordResult(activity: Activity, result: GameResult, durationMs:
     heroic,
     streak,
     daily: { ...s.daily, [day]: { xp: d.xp + xp, ms: d.ms + durationMs, games: d.games + 1 } },
-    progress: ACTIVITY_BY_ID.has(activity.id)
+    quests: quest ? { ...s.quests, list: s.quests.list.map((q) => q === quest ? { ...q, done: true } : q) } : s.quests,
+    progress: tracked
       ? {
           ...s.progress,
           [activity.id]: {
@@ -469,6 +490,7 @@ export function recordResult(activity: Activity, result: GameResult, durationMs:
     stars,
     prevStars,
     xp,
+    questXp,
     shards,
     levelBefore: level(before),
     levelAfter: level(s),

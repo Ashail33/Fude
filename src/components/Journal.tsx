@@ -4,12 +4,13 @@
  */
 import { Link, useNavigate } from 'react-router-dom'
 import { playerStats } from '../battle/logic'
-import { ACTIVITIES, REGION_BY_ID, STAGE_LABEL } from '../data/regions'
+import { REGION_BY_ID, STAGE_LABEL } from '../data/regions'
 import { dueItems } from '../engine/quests'
 import { todayKey } from '../engine/random'
 import { titleFor, xpForLevel } from '../engine/rewards'
-import { activityUnlocked, isPassed, kanaHold, kanaProgress, level, usePlayer } from '../engine/store'
+import { kanaHold, kanaProgress, level, usePlayer } from '../engine/store'
 import { GAME_META } from '../games/registry'
+import { nextObjective, type Objective } from '../world/progress'
 import { Avatar } from './Avatar'
 import { T } from './ui'
 
@@ -150,12 +151,24 @@ export function ReviewWindow() {
   )
 }
 
-/** The next unlocked, uncleared trial. */
-export function ContinueWindow() {
+/** A playable trial or the current story task that will open the road. */
+export function ContinueWindow({ objective, onWorld }: { objective?: Objective; onWorld?: () => void }) {
   const p = usePlayer()
   const nav = useNavigate()
-  const next = ACTIVITIES.find((a) => activityUnlocked(p, a) && !isPassed(p, a.id))
-  if (!next)
+  const goal = objective ?? nextObjective(p)
+  if (goal.kind === 'ward')
+    return (
+      <button type="button" className="card continue" onClick={onWorld ?? (() => nav('/'))}>
+        <span className="win-title">
+          <T en="Break the ward" jp="けっかいを やぶろう" />
+        </span>
+        <T en={goal.en} jp={goal.jp} />
+        <span className="btn btn-primary btn-sm">
+          <T en="Back to the world" jp="せかいへ もどる" />
+        </span>
+      </button>
+    )
+  if (goal.kind === 'complete')
     return (
       <section className="card continue">
         <div className="continue-title">
@@ -163,6 +176,7 @@ export function ContinueWindow() {
         </div>
       </section>
     )
+  const next = goal.activity
   return (
     <button type="button" className="card continue" onClick={() => nav(`/play/${next.id}`)}>
       <span className="win-title">

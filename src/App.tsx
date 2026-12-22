@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { T } from './components/ui'
 import { dueItems, ensureQuests } from './engine/quests'
@@ -108,7 +108,6 @@ const TITLE_ON_LAUNCH = (() => {
     return false
   }
 })()
-let titleShown = false
 
 /** Shown while a screen's code loads: a clear message, not a lone sparkle on blue. */
 function Loading() {
@@ -125,8 +124,9 @@ function Loading() {
 export default function App() {
   const p = usePlayer()
   const loc = useLocation()
-  const showTitle = TITLE_ON_LAUNCH && !titleShown
-  if (loc.pathname === '/title') titleShown = true
+  // Only redirect the initial history entry of a returning player. New players
+  // already see Title below, and replacing that entry consumes the redirect.
+  const [titleEntry] = useState(TITLE_ON_LAUNCH && p.onboarded ? loc.key : null)
   // Full-screen game views hide the web-app chrome.
   const fullscreen = loc.pathname === '/' || /^\/(play|world|battle-test|title)/.test(loc.pathname)
 
@@ -148,7 +148,7 @@ export default function App() {
       <AppErrorBoundary key={loc.pathname}>
         <Suspense fallback={<Loading />}>
           <Routes>
-            <Route path="/" element={showTitle && loc.pathname === '/' ? <Navigate to="/title" replace /> : <Overworld />} />
+            <Route path="/" element={titleEntry === loc.key ? <Navigate to="/title" replace /> : <Overworld />} />
             <Route path="/title" element={<Title />} />
             <Route path="/journal" element={<Home />} />
             <Route path="/region/:id" element={<RegionScreen />} />

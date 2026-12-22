@@ -1,7 +1,10 @@
-import { atOrBefore, JOURNEY, regionRank } from '../data/journey'
-import { describe, expect, it } from 'vitest'
+import { atOrBefore, JOURNEY } from '../data/journey'
+import { activitiesFor } from '../data/regions'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { ENEMY_SPRITES } from '../art'
 import { item } from '../engine/items'
+import { newCard, review } from '../engine/srs'
+import { level, recordResult, resetProgress } from '../engine/store'
 import {
   alive,
   availableSpells,
@@ -15,6 +18,7 @@ import {
   judge,
   makeQuestion,
   nextQuestion,
+  pickKind,
   pickWord,
   REGION_POOLS,
   resolveFight,
@@ -176,6 +180,35 @@ describe('turns', () => {
 })
 
 describe('questions', () => {
+  it('lets a new learner fight one enemy at a time using only previously seen words', () => {
+    const r = rng(73)
+    const ids = ['w:hi', 'w:mizu', 'w:ki', 'w:inu', 'w:neko']
+    const srs = Object.fromEntries(ids.map((id) => [id, review(newCard(id, 0), { itemId: id, correct: id !== 'w:hi' }, 0)]))
+    const recent: string[] = []
+    for (let i = 0; i < 60; i++) {
+      expect(rollEnemies(1, r, 'starter')).toHaveLength(1)
+      const q = nextQuestion(1, srs, { pace: 'starter', listen: true, avoid: recent, now: 1 }, r)
+      expect(['meaning', 'reverse']).toContain(q.kind)
+      expect(q.limitMs).toBe(15000)
+      expect(q.choices).toHaveLength(3)
+      expect(q.choices.every((w) => ids.includes(item.word(w.id)))).toBe(true)
+      expect(recent.slice(-4)).not.toContain(q.word.id)
+      recent.push(q.word.id)
+    }
+  })
+  it('adds pairs and listening before the first boss, deferring typed recall until later', () => {
+    expect(rollEnemies(1, always(0), 'practice')).toHaveLength(2)
+    expect(rollEnemies(1, always(0))).toHaveLength(3)
+    const w = WORD_BY_ID.get('neko')!
+    const id = item.word(w.id)
+    const correct = review(newCard(id, 0), { itemId: id, correct: true }, 0)
+    const missed = review(correct, { itemId: id, correct: false }, 1)
+    expect(pickKind(w, correct, 2, { pace: 'practice', listen: true }, always(0.99))).toBe('listen')
+    expect(pickKind(w, missed, 2, { pace: 'practice', listen: true }, always(0.99))).toBe('reverse')
+    expect(pickKind(w, correct, 2, { pace: 'practice', listen: false }, always(0.99))).toBe('reverse')
+    expect(pickKind(w, correct, 2, { listen: false }, always(0.99))).toBe('reading')
+    expect(pickKind(w, missed, 2, { listen: false }, always(0.99))).toBe('reverse')
+  })
   it('builds unambiguous multiple choice', () => {
     const r = rng(7)
     for (const region of JOURNEY) {
@@ -233,11 +266,27 @@ describe('questions', () => {
 })
 
 describe('balance (simulation)', () => {
-  /** A typical level on arrival, by place on the road (1st region, 2nd, …). */
-  const LEVEL = [0, 2, 5, 8, 11, 14, 17, 20, 23, 26, 29]
+  // Earn arrival levels from actual first clears at 75%. No featured
+  // bonuses, grinding, optional mastery trials, chests or quest rewards.
+  const arrival = new Map<number, number>()
+  beforeAll(() => {
+    resetProgress()
+    try {
+      for (const region of JOURNEY) {
+        if (region !== 1) arrival.set(region, level())
+        for (const a of activitiesFor(region)) {
+          recordResult(a, { score: 3, maxScore: 4, passed: true, reviews: [] }, 60000)
+          if (region === 1 && !arrival.has(1)) arrival.set(1, level())
+          if (a.stage === 'boss') break
+        }
+      }
+    } finally {
+      resetProgress()
+    }
+  })
   function sim(region: number, accuracy: number, seed: number) {
     const r = rng(seed)
-    let s = createBattle(region, LEVEL[regionRank(region)], rollEnemies(region, r))
+    let s = createBattle(region, arrival.get(region)!, rollEnemies(region, r))
     let turns = 0
     while (!s.outcome && turns < 60) {
       const correct = r() < accuracy
@@ -248,6 +297,7 @@ describe('balance (simulation)', () => {
   }
   it('a decent player (75%) usually wins in a handful of turns', () => {
     for (const region of JOURNEY) {
+      expect(arrival.get(region)).toBeGreaterThan(0)
       let wins = 0
       let turns = 0
       for (let i = 0; i < 300; i++) {
