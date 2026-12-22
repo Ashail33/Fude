@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { VOCAB, WORD_BY_ID, type Word } from '../data/vocab'
 import { item } from '../engine/items'
 import { distractors, shuffle } from '../engine/random'
@@ -8,12 +8,7 @@ import { strength } from '../engine/srs'
 import { recordReviews, setState, usePlayer } from '../engine/store'
 import { T } from './ui'
 
-const RECALL_SECONDS = 5
-
-/**
- * "Ghost Recall": words the player hasn't practised lately start to fade
- * from the world. A 5-second recall re-stabilises them.
- */
+/** Review a fading word on request. Only an answer updates its memory. */
 export function GhostRecall() {
   const p = usePlayer()
   const [active, setActive] = useState<Word | null>(null)
@@ -28,7 +23,7 @@ export function GhostRecall() {
       .slice(0, 4)
   }, [p.srs])
 
-  if (!fading.length) return null
+  if (!fading.length && !active) return null
 
   return (
     <section className="ghosts card">
@@ -37,7 +32,7 @@ export function GhostRecall() {
           👻 <T en="Fading from the world" jp="きえかけているもの" />
         </strong>
         <span className="muted small">
-          <T en="Tap to re-stabilise before they vanish" jp="タップしてもどそう" />
+          <T en="Choose a word to practise at your own pace" jp="ことばを えらんで、ゆっくり れんしゅうしよう" />
         </span>
       </div>
       <div className="ghosts-list">
@@ -57,47 +52,29 @@ export function GhostRecall() {
 
 function RecallModal({ word, onClose }: { word: Word; onClose: () => void }) {
   const options = useMemo(() => shuffle([word, ...distractors(VOCAB, word, 3, (w) => w.en)]), [word])
-  const [left, setLeft] = useState(RECALL_SECONDS)
   const [picked, setPicked] = useState<string | null>(null)
-  const start = useRef(performance.now())
+  const [start] = useState(() => performance.now())
 
-  const resolve = (w: Word | null) => {
+  const resolve = (w: Word) => {
     if (picked) return
-    const correct = w?.id === word.id
-    setPicked(w?.id ?? 'timeout')
-    recordReviews([{ itemId: item.word(word.id), correct, ms: Math.round(performance.now() - start.current) }])
+    const correct = w.id === word.id
+    setPicked(w.id)
+    recordReviews([{ itemId: item.word(word.id), correct, ms: Math.round(performance.now() - start) }])
     if (correct) {
       sfx.correct()
       void speak(word.kana)
       setState((s) => ({ ...s, xp: s.xp + 5 }))
     } else sfx.wrong()
-    setTimeout(onClose, correct ? 900 : 1800)
   }
-
-  useEffect(() => {
-    if (picked) return
-    const id = setInterval(() => {
-      const l = RECALL_SECONDS - Math.floor((performance.now() - start.current) / 1000)
-      setLeft(l)
-      if (l <= 0) {
-        clearInterval(id)
-        resolve(null)
-      }
-    }, 200)
-    return () => clearInterval(id)
-  })
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal card pop" role="dialog" aria-label="Recall" onClick={(e) => e.stopPropagation()}>
-        <div className="recall-timer">
-          <span style={{ width: `${(left / RECALL_SECONDS) * 100}%` }} />
-        </div>
-        <div className={`recall-word ${picked ? '' : 'ghost'}`} lang="ja">
+        <div className="recall-word" lang="ja">
           {word.jp}
         </div>
         <p className="muted center">
-          <T en="Quick! What does it mean?" jp="はやく！いみは？" />
+          <T en="What does it mean?" jp="いみは？" />
         </p>
         <div className="choices">
           {options.map((o) => (
@@ -113,7 +90,7 @@ function RecallModal({ word, onClose }: { word: Word; onClose: () => void }) {
           ))}
         </div>
         {picked && (
-          <p className={`feedback ${picked === word.id ? 'good' : 'bad'}`}>
+          <p role="status" className={`feedback ${picked === word.id ? 'good' : 'bad'}`}>
             {picked === word.id ? (
               <T en="Stabilised! +5 XP" jp="もどった！" />
             ) : (
@@ -123,6 +100,9 @@ function RecallModal({ word, onClose }: { word: Word; onClose: () => void }) {
             )}
           </p>
         )}
+        <button type="button" className="btn" onClick={onClose}>
+          {picked ? <T en="Done" jp="とじる" /> : <T en="Later" jp="あとで" />}
+        </button>
       </div>
     </div>
   )

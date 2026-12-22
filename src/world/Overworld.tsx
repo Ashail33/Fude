@@ -925,7 +925,9 @@ export default function Overworld() {
         {showStarter && (
           <button type="button" className="win ow-starter" onClick={() => startActivity(starter)}>
             <Sprite id="fude" scale={2} animate />
-            <Bi line={{ jp: starter.jp, en: starter.title }} />
+            <Bi line={p.lessonDrafts?.[starter.id]
+              ? { jp: 'つづきから', en: 'Resume first spell' }
+              : { jp: starter.jp, en: starter.title }} />
             <span aria-hidden>▶</span>
           </button>
         )}

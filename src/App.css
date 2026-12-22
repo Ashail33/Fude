@@ -799,19 +799,9 @@ main > h1,
   max-width: 440px;
 }
 
-.recall-timer {
-  height: 12px;
-  background: #05081a;
-  border: 2px solid var(--win-border);
-  overflow: hidden;
-  margin-bottom: 16px;
-}
-
-.recall-timer span {
-  display: block;
-  height: 100%;
-  background: var(--sakura);
-  transition: width 0.25s linear;
+.ghosts .modal {
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
 }
 
 .recall-word {
