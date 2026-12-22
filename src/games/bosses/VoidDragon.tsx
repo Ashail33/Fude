@@ -60,6 +60,7 @@ export default function VoidDragon({ activity, onFinish, onExit }: GameProps<'bo
   const [castCount, setCastCount] = useState(0)
 
   const battle = useBossBattle({
+    activityId: activity.id,
     maxHp: 15,
     hearts: 3,
     phaseAt: [10, 5],

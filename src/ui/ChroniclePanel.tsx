@@ -8,13 +8,33 @@ import { T } from '../components/ui'
 import { REGIONS } from '../data/regions'
 import { WORD_BY_ID } from '../data/vocab'
 import { usePlayer } from '../engine/store'
+import { archivedScenes } from '../world/storyQueue'
 import { PAGES, pageHint, pageSeen, pageUnlocked, sealCount, sealed, YOKAI } from '../story/chronicle'
 
 export function ChroniclePanel({ onReplay }: { onReplay?: (scene: string) => void }) {
   const p = usePlayer()
+  const clips = archivedScenes(p)
   const read = PAGES.filter((pg) => pageSeen(p, pg)).length
   return (
     <div className="gm-chronicle">
+      {onReplay && clips.length > 0 && (
+        <section className="card">
+          <span className="win-title"><T en="Story scenes" jp="ものがたり" /></span>
+          <ul className="gm-pages">
+            {clips.map((scene) => {
+              const seen = p.seenScenes.includes(scene.id)
+              return (
+                <li key={scene.id} className={seen ? 'seen' : 'ready'}>
+                  <span className="gm-page-body">{scene.title}</span>
+                  <button type="button" className="btn btn-sm" onClick={() => onReplay(scene.id)} aria-label={`${seen ? 'Replay' : 'Watch'} ${scene.title}`}>
+                    {seen ? <T en="Replay" jp="もういちど" /> : <T en="Watch" jp="みる" />}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
       <section className="card">
         <span className="win-title">
           <T en={`Fude’s Memories ${read}/${PAGES.length}`} jp={`フデの きおく ${read}/${PAGES.length}`} />
@@ -44,12 +64,12 @@ export function ChroniclePanel({ onReplay }: { onReplay?: (scene: string) => voi
                   )}
                   {!seen && (
                     <small className="gm-page-hint">
-                      {ready ? <T en="Ready! Return to the world to remember." jp="じゅんび OK！ せかいに もどろう。" /> : <T en={hint.en} jp={hint.jp} />}
+                      {ready ? <T en="Ready to watch." jp="みられるよ！" /> : <T en={hint.en} jp={hint.jp} />}
                     </small>
                   )}
                 </span>
-                {seen && onReplay && (
-                  <button type="button" className="btn btn-sm" onClick={() => onReplay(pg.scene)} aria-label={`Replay ${pg.title}`}>
+                {(seen || ready) && onReplay && (
+                  <button type="button" className="btn btn-sm" onClick={() => onReplay(pg.scene)} aria-label={`${seen ? 'Replay' : 'Watch'} ${pg.title}`}>
                     ▶
                   </button>
                 )}

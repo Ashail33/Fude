@@ -189,10 +189,21 @@ export function listeningChoices(answer: Word, pool: readonly Word[], n = 4): Wo
 
 export type Difficulty = 1 | 2 | 3
 
-/** The intro, live result and award should all describe the same win. */
-export function defenseOutcome(reachedGoal: boolean, clean: number, resolved: number) {
+/** Landed blocks stay in the denominator, even after a successful recheck. */
+export function defenseTarget(resolved: number) {
+  return Math.ceil(resolved * 0.6)
+}
+
+export function defenseOutcome(reachedGoal: boolean, score: number, resolved: number) {
   if (!reachedGoal) return 'lose'
-  return clean >= Math.ceil(resolved * 0.6) ? 'win' : 'practice'
+  return score >= defenseTarget(resolved) ? 'win' : 'practice'
+}
+
+/** One question per rescued block, even if a word appeared in several blocks.
+ * A misfire followed by a highlighted answer is never itself worth credit. */
+export function defenseRecheck(missed: readonly Word[], pool: readonly Word[], difficulty: Difficulty) {
+  const mode = difficulty === 1 ? 'jp' : 'en'
+  return shuffle(missed).map((word) => ({ word, choices: buildChoices(word, pool, mode) }))
 }
 
 /** In the village, losing the last heart means a clear is no longer possible. */
@@ -264,12 +275,17 @@ export function comboMultiplier(streak: number): number {
 }
 
 /** Milliseconds an enemy takes to reach the player; faster with a streak. */
-export function enemyTravelMs(streak: number, answered: number): number {
-  return Math.max(2800, 7000 - streak * 250 - answered * 60)
+export function enemyTravelMs(streak: number, answered: number, firstClear = false): number {
+  const normal = Math.max(2800, 7000 - streak * 250 - answered * 60)
+  return firstClear ? normal * 1.5 : normal
 }
 
 /** Seconds lost on a wrong answer or when an enemy gets through. */
 export const SPEED_PENALTY_SEC = 3
+
+export function speedCastFloor(durationSec: number): number {
+  return Math.min(10, Math.max(1, Math.floor(durationSec / 6)))
+}
 
 /**
  * Accuracy for the host: correct / enemies faced (answered + those that got
@@ -277,8 +293,7 @@ export const SPEED_PENALTY_SEC = 3
  * correctly and idling out the rest cannot earn a perfect score.
  */
 export function speedCastScore(correct: number, faced: number, durationSec: number): { score: number; maxScore: number } {
-  const floor = Math.min(10, Math.max(1, Math.floor(durationSec / 6)))
-  return { score: correct, maxScore: Math.max(faced, floor, correct) }
+  return { score: correct, maxScore: Math.max(faced, speedCastFloor(durationSec), correct) }
 }
 
 /** Decide the direction for one enemy. */

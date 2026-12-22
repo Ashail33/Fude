@@ -52,6 +52,7 @@ export default function Boss({ activity, onFinish, onExit }: GameProps<'boss-rai
   const [beat, setBeat] = useState(0)
 
   const battle = useBossBattle({
+    activityId: activity.id,
     maxHp: 12,
     hearts: 4,
     phaseAt: [8, 4],

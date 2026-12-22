@@ -17,6 +17,7 @@ import {
   nextWord,
   safePool,
   SPEED_PENALTY_SEC,
+  speedCastFloor,
   speedCastScore,
 } from './recognition'
 import { PixelSprite, type EnemySprite } from '../art'
@@ -72,6 +73,10 @@ let seq = 1
 
 export default function SpeedCast({ activity, params, onFinish, onExit }: GameProps<'speedcast'>) {
   const duration = Math.max(10, params.durationSec || 60)
+  const floor = speedCastFloor(duration)
+  // Timed mastery and daily quests keep their own pacing. Campaign retries
+  // get the same reading time until the player earns their first star.
+  const [firstClear] = useState(() => activity.region > 0 && activity.stage !== 'mastery' && !getState().progress[activity.id]?.stars)
   const [pool] = useState(() => safePool(params.wordIds))
   const [phase, setPhase] = useState<'intro' | 'play' | 'end'>('intro')
   const [shake, setShake] = useState(false)
@@ -128,25 +133,28 @@ export default function SpeedCast({ activity, params, onFinish, onExit }: GamePr
       choices: buildChoices(word, pool, dir === 'jp-en' ? 'en' : 'jp'),
       monster: MONSTERS[Math.floor(Math.random() * MONSTERS.length)],
       born: performance.now(),
-      travelMs: enemyTravelMs(s.streak, s.faced),
+      travelMs: enemyTravelMs(s.streak, s.faced, firstClear),
       progress: 0,
       state: 'approach',
     }
-  }, [params.direction, pool])
+  }, [params.direction, pool, firstClear])
 
   const finish = useCallback(() => {
     const s = g.current
     if (s.over) return
     s.over = true
     setPhase('end')
-    sfx.win()
+    const { score, maxScore } = speedCastScore(s.correct, s.faced, duration)
+    if (score / maxScore >= 0.6) sfx.win()
     later(() => {
-      const { score, maxScore } = speedCastScore(s.correct, s.faced, duration)
       onFinishRef.current({
         score,
         maxScore,
         reviews: s.reviews,
-        notes: [`${s.correct} of ${s.faced} enemies banished · ${s.points} points`, `Best combo: ${s.best}`],
+        notes: [
+          `${score} of ${s.faced} enemies banished · ${s.points} points · best combo ${s.best}`,
+          ...(s.faced < maxScore ? [`Scores count at least ${maxScore} enemies. Aim for ${Math.ceil(maxScore * 0.6)} correct.`] : []),
+        ],
       })
     }, 1300)
   }, [duration, later])
@@ -283,7 +291,12 @@ export default function SpeedCast({ activity, params, onFinish, onExit }: GamePr
         <Intro
           title={activity.title}
           jp={activity.jp}
-          lines={[directionLine, 'Answer before it reaches you (tap, or keys 1–4).', `Streaks build a combo multiplier. Mistakes and hits cost ${SPEED_PENALTY_SEC} seconds.`, `You have ${duration} seconds.`]}
+          lines={[
+            directionLine,
+            `Tap or press 1–4 before the enemy reaches you. You have ${duration} seconds. Each miss costs ${SPEED_PENALTY_SEC} seconds.`,
+            `Get at least ${Math.ceil(floor * 0.6)} right. After ${floor} enemies, keep 60% correct to pass.`,
+            ...(firstClear ? ['Enemies move more slowly until you earn a star.'] : []),
+          ]}
           onStart={start}
         />
       </GameFrame>
@@ -297,6 +310,7 @@ export default function SpeedCast({ activity, params, onFinish, onExit }: GamePr
   return (
     <GameFrame title={activity.title} jp={activity.jp} onExit={onExit} right={right} className="sc-game">
       <div className="sc-timer">
+        <span className="sc-time">✓ {s.correct}/{Math.max(floor, s.faced)}</span>
         <HpBar value={left} max={duration} color={left < 10 ? 'var(--bad)' : 'linear-gradient(90deg, var(--wind), var(--accent))'} />
         <span className="sc-time">{Math.ceil(left)}s</span>
         {penalty > 0 && (

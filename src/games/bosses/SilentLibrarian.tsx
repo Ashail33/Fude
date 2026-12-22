@@ -52,6 +52,7 @@ export default function SilentLibrarian({ activity, onFinish, onExit }: GameProp
   const [reveal, setReveal] = useState<{ picked: string; ok: boolean } | null>(null)
 
   const battle = useBossBattle({
+    activityId: activity.id,
     maxHp: 9,
     hearts: 5,
     phaseAt: [6, 3],

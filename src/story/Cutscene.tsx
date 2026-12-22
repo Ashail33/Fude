@@ -25,6 +25,7 @@ export interface CutsceneProps {
   /** Scene id, e.g. 'intro', 'arrive-village', 'arrive-fields', 'pre-boss-r1', 'post-boss-r1', 'ending'. */
   id: string
   onDone: () => void
+  onLater?: () => void
 }
 
 /** Whether a scene with this id exists. */
@@ -75,7 +76,7 @@ function sceneAssets(scene: Scene): string[] {
   return [...ids]
 }
 
-export function Cutscene({ id, onDone }: CutsceneProps) {
+export function Cutscene({ id, onDone, onLater }: CutsceneProps) {
   const scene = SCENES[id]
   const p = usePlayer()
   const imm = immersionOf(p)
@@ -83,6 +84,7 @@ export function Cutscene({ id, onDone }: CutsceneProps) {
   const [shown, setShown] = useState(0)
   const [showEn, setShowEn] = useState(false)
   const [skipHold, setSkipHold] = useState(0)
+  const [showHoldHelp, setShowHoldHelp] = useState(false)
   const done = useRef(false)
   const doneCb = useRef(onDone)
   doneCb.current = onDone
@@ -184,6 +186,12 @@ export function Cutscene({ id, onDone }: CutsceneProps) {
     next()
   }, [typing, isPause, primary, next])
 
+  useEffect(() => {
+    if (!showHoldHelp) return
+    const id = setTimeout(() => setShowHoldHelp(false), 2000)
+    return () => clearTimeout(id)
+  }, [showHoldHelp])
+
   // Hold-to-skip.
   const holdStart = useRef(0)
   const holdRaf = useRef(0)
@@ -208,6 +216,7 @@ export function Cutscene({ id, onDone }: CutsceneProps) {
     const down = (e: KeyboardEvent) => {
       // Swallow every key while a scene plays (capture phase): the map must not move.
       e.stopImmediatePropagation()
+      if (e.target instanceof HTMLButtonElement && (e.key === 'Enter' || e.key === ' ')) return
       if (['z', 'Z', 'Enter', ' '].includes(e.key)) {
         e.preventDefault()
         if (!e.repeat) advance()
@@ -378,11 +387,30 @@ export function Cutscene({ id, onDone }: CutsceneProps) {
       )}
       </div>
 
+      {onLater && (
+        <button
+          type="button"
+          className="cs-later"
+          aria-label="Watch later in Menu, Memories"
+          onClick={(e) => {
+            e.stopPropagation()
+            if (done.current) return
+            done.current = true
+            onLater()
+          }}
+        >
+          Watch later
+        </button>
+      )}
       <button
         type="button"
         className="cs-skip"
         aria-label="Hold to skip scene"
-        onClick={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation()
+          if (e.detail === 0) finish() // keyboard or assistive activation
+          else setShowHoldHelp(true)
+        }}
         onPointerDown={(e) => {
           e.stopPropagation()
           startHold()
@@ -392,7 +420,7 @@ export function Cutscene({ id, onDone }: CutsceneProps) {
         onPointerCancel={endHold}
       >
         <span className="cs-skip-fill" style={{ width: `${skipHold * 100}%` }} />
-        <span className="cs-skip-label">SKIP ▶▶</span>
+        <span className="cs-skip-label">{showHoldHelp ? 'Hold for 0.7s' : 'Hold to skip'} ▶▶</span>
       </button>
       <div className="cs-bar cs-bar-bottom" />
     </div>

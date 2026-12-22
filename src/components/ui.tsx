@@ -379,7 +379,7 @@ export function useFlash(): [string, (kind: 'good' | 'bad') => void] {
 }
 
 /** Intro card shown before a game starts. */
-export function Intro({ title, jp, lines, onStart, children }: { title: string; jp: string; lines: string[]; onStart: () => void; children?: ReactNode }) {
+export function Intro({ title, jp, lines, onStart, resume, children }: { resume?: boolean; title: string; jp: string; lines: string[]; onStart: () => void; children?: ReactNode }) {
   return (
     <div className="intro card">
       <h2>
@@ -397,7 +397,7 @@ export function Intro({ title, jp, lines, onStart, children }: { title: string; 
       </ul>
       {children}
       <button type="button" className="btn btn-primary btn-lg" onClick={onStart} autoFocus>
-        <T en="Begin" jp="はじめる" />
+        {resume ? <T en="Resume" jp="つづきから" /> : <T en="Begin" jp="はじめる" />}
       </button>
     </div>
   )

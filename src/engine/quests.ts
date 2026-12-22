@@ -134,7 +134,13 @@ export function ensureQuests(s: PlayerState): void {
   const day = todayKey()
   if (s.quests.day === day && s.quests.list.length) return
   const list = generateQuests(s, day)
-  setState((st) => ({ ...st, quests: { day, list } }))
+  setState((st) => {
+    const lessonDrafts = { ...st.lessonDrafts }
+    for (const id of Object.keys(lessonDrafts)) {
+      if (id.startsWith('quest:') && !list.some((q) => id === `quest:${q.id}`)) delete lessonDrafts[id]
+    }
+    return { ...st, lessonDrafts, quests: { day, list } }
+  })
 }
 
 export function questActivity(q: Quest): Activity {

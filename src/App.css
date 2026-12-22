@@ -1752,3 +1752,32 @@ a.act:hover {
   line-height: 1.5;
   color: var(--accent);
 }
+
+.results-palace {
+  margin-top: 12px;
+  color: var(--muted);
+}
+
+.results-palace summary {
+  cursor: pointer;
+  padding: 10px 0;
+  font-size: 0.9rem;
+}
+
+@media (max-width: 560px) {
+  .results.card { padding: 25px 12px 8px; margin: 30px auto 12px; }
+  .results-emoji { display: none; }
+  .results h1 { font-size: 1.4rem; }
+  .results > p { margin: 5px 0; font-size: 0.9rem; }
+  .results-stars { margin: 8px 0 4px; }
+  .results-xp { margin-top: 8px; }
+  .results-stats { gap: 5px; margin: 10px 0; }
+  .results-stats div { flex: 1; min-width: 0; padding: 5px 0; }
+  .results-stats strong { font-size: 1.15rem; }
+  .results-stats .small { font-size: 0.75rem; }
+  .results-unlocks { margin: 8px 0; gap: 5px; font-size: 0.9rem; }
+  .results-actions { margin-top: 10px; gap: 9px; }
+  .results-actions .btn { padding-inline: 9px; }
+  .results-actions .btn-primary { flex: 1 0 100%; }
+  .results-palace { margin-top: 4px; }
+}

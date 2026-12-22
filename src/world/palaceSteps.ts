@@ -79,9 +79,9 @@ export function palaceSteps(l: Locus): Step[] {
       kind: 'choice',
       prompt: { jp: 'どうする？', en: 'Walk through them?' },
       options: [
+        { id: 'later', label: { jp: 'あとで', en: 'Later' } },
         { id: 'recall', label: { jp: 'おもいだす', en: 'Recall them' } },
         { id: 'look', label: { jp: 'ながめる', en: 'Look at them' } },
-        { id: 'later', label: { jp: 'あとで', en: 'Later' } },
       ],
       onPick: (id) => {
         if (id === 'recall') return recallChain(l, order, 0, 0)

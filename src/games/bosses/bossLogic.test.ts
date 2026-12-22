@@ -86,7 +86,7 @@ describe('createDeck', () => {
 })
 
 describe('Kana Oni', () => {
-  it('previews four practised kana and draws the same set for rapid fire', () => {
+  it('previews four practised kana and draws the same set again without a timer', () => {
     const known = HIRAGANA.slice(12, 21).map((k) => `k:${k.char}`)
     const srs = Object.fromEntries(known.map((id) => [id, review(newCard(id), { itemId: id, correct: true })]))
     const round = oniRound(HIRAGANA, srs, undefined, seeded(21))
@@ -96,16 +96,16 @@ describe('Kana Oni', () => {
     for (const deck of [round.kana, round.rapid]) {
       expect(new Set(Array.from({ length: 4 }, () => deck.next()))).toEqual(preview)
     }
-    expect(round.seconds).toBe(5)
+    expect(round.seconds).toBe(0)
     expect(round.hearts).toBe(5)
   })
-  it('teaches missing kana on sparse saves and caps retry help until the first clear', () => {
+  it('teaches missing kana on sparse saves and keeps the first clear untimed, then restores the timed challenge', () => {
     const retry = oniRound(HIRAGANA, {}, { stars: 0, plays: 1 })
     expect(retry.preview).toHaveLength(4)
-    expect(retry.seconds).toBe(6)
+    expect(retry.seconds).toBe(0)
     expect(retry.hearts).toBe(6)
     const later = oniRound(HIRAGANA, {}, { stars: 0, plays: 20 })
-    expect(later.seconds).toBe(7)
+    expect(later.seconds).toBe(0)
     expect(later.hearts).toBe(7)
     const replay = oniRound(HIRAGANA, {}, { stars: 1, plays: 20 })
     expect(replay.preview).toHaveLength(0)

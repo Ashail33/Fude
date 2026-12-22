@@ -8,7 +8,8 @@ import { PixelSprite } from '../art'
 import { preloadHd, useHdLoaded, useMediaQuery, useOptionalMedia } from '../art/hd'
 import { CommandMenu } from '../components/CommandMenu'
 import { playMusic } from '../engine/music'
-import { resetProgress, usePlayer } from '../engine/store'
+import { quickStart } from '../world/storyQueue'
+import { resetProgress, setState, usePlayer } from '../engine/store'
 import { SceneBackdrop } from '../story/Backdrop'
 import '../ui/hd.css'
 import { LivingScene } from '../anim/LivingArt'
@@ -155,12 +156,16 @@ export default function Title() {
 
   const items = [
     ...(hasSave ? [{ id: 'continue', label: <TitleLabel jp="つづきから" en="Continue" />, hint: `${p.name}` }] : []),
+    ...(!hasSave ? [{ id: 'quick', label: <TitleLabel jp="すぐあそぶ" en="Quick start · 5 words" /> }] : []),
     { id: 'new', label: <TitleLabel jp="はじめから" en="New Game" /> },
     { id: 'settings', label: <TitleLabel jp="せってい" en="Settings" /> },
   ]
 
   const choose = (id: string) => {
-    if (id === 'continue') nav('/world')
+    if (id === 'quick' && !hasSave) {
+      setState(quickStart)
+      nav('/play/r1-first-spell', { replace: true })
+    } else if (id === 'continue') nav('/world')
     else if (id === 'settings') nav('/settings')
     else if (id === 'new') {
       if (hasSave) setPhase('confirm')

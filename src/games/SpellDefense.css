@@ -341,3 +341,22 @@
     min-height: 60px;
   }
 }
+
+.sd-recheck {
+  display: grid;
+  gap: 12px;
+  text-align: center;
+}
+
+.sd-recheck .prompt {
+  font-size: 1.5rem;
+  margin: 4px 0;
+}
+
+.sd-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}

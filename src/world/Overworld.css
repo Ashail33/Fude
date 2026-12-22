@@ -566,35 +566,11 @@
   cursor: default;
 }
 
-.recall-bar {
-  height: 6px;
-  background: #05081a;
-  border: 1px solid rgba(244, 236, 216, 0.5);
-}
-
-.recall-bar span {
-  display: block;
-  height: 100%;
-  background: var(--lilac, #c7a3f0);
-}
-
 .dq-recall-word {
   text-align: center;
   font-family: var(--font-brush, serif);
   font-size: 2.6rem;
   line-height: 1.2;
-}
-
-.dq-recall-word.fading {
-  animation: dqGhost 1.2s ease-in-out infinite;
-}
-
-@keyframes dqGhost {
-  50% {
-    opacity: 0.35;
-    filter: blur(1px);
-    transform: translateX(1px);
-  }
 }
 
 .dq-recall .good {

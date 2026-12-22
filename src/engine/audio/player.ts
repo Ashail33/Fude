@@ -88,7 +88,8 @@ export class TrackPlayer {
         const depth = ctx.createGain()
         depth.gain.value = c.vib
         vibratoLfo(ctx).connect(depth)
-        this.extra.push(depth)
+        // Dispose detaches the LFO input. The ending notes own their detune
+        // connections and can outlive the track during a transition.
         this.vibs.push(depth)
         vib = depth
       }

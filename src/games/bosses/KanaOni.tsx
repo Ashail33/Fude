@@ -36,6 +36,7 @@ export default function KanaOni({ activity, params, onFinish, onExit }: GameProp
   const [reveal, setReveal] = useState<{ picked: string | null; ok: boolean } | null>(null)
 
   const battle = useBossBattle({
+    activityId: activity.id,
     maxHp: 12,
     hearts: decks.hearts,
     phaseAt: [8, 4],
@@ -44,7 +45,7 @@ export default function KanaOni({ activity, params, onFinish, onExit }: GameProp
       setReveal(null)
       setTyped('')
       if (ph === 1) setQ({ kind: 'word', q: kanaWordQuestion(decks.word.next(), script) })
-      else setQ({ kind: 'kana', q: kanaQuestion((ph === 2 ? decks.rapid : decks.kana).next(), pool), timed: ph === 2 })
+      else setQ({ kind: 'kana', q: kanaQuestion((ph === 2 ? decks.rapid : decks.kana).next(), pool), timed: ph === 2 && decks.seconds > 0 })
     },
   })
   const elapsed = useAnswerTimer(battle.turn)
@@ -58,7 +59,7 @@ export default function KanaOni({ activity, params, onFinish, onExit }: GameProp
     setReveal({ picked, ok })
     if (ok) void speak(q.kind === 'kana' ? q.q.char : q.q.shown)
     else if (q.kind === 'kana') {
-      const deck = q.timed ? decks.rapid : decks.kana
+      const deck = battle.phase === 2 ? decks.rapid : decks.kana
       deck.requeue(pool.find((k) => k.char === q.q.char)!)
     }
     battle.resolve(ok, [{ itemId: q.q.itemId, correct: ok, ms }], { heroic: [q.q.itemId], delay: ok ? (q.kind === 'kana' && q.timed ? 600 : 900) : 2000 })
@@ -69,7 +70,9 @@ export default function KanaOni({ activity, params, onFinish, onExit }: GameProp
     decks.preview.length ? `Warm up with ${decks.preview.map((k) => `${k.char} ${k.romaji}`).join(' · ')}` : 'The Kana Oni hurls characters at you. Read each one to strike back.',
     'Phase 1: tap the romaji — or type it and press Enter.',
     'Phase 2: whole words! Choose their meaning.',
-    `Phase 3: ${decks.preview.length ? 'the same four kana' : 'rapid fire'}, ${decks.seconds} seconds each. Every miss costs a heart.`,
+    decks.seconds > 0
+      ? `Phase 3 gives you ${decks.seconds} seconds per kana. Every miss costs a heart.`
+      : 'Read the four warm-up kana again in phase 3. Take your time. Each miss costs one heart.',
   ]
 
   const sprite = (
@@ -98,10 +101,10 @@ export default function KanaOni({ activity, params, onFinish, onExit }: GameProp
       phaseNames={[
         { en: 'Scrambled Kana', jp: 'みだれもじ' },
         { en: 'Word Storm', jp: 'ことばのあらし' },
-        { en: 'Rapid Fire', jp: 'れんだ' },
+        decks.seconds > 0 ? { en: 'Rapid Fire', jp: 'れんだ' } : { en: 'Kana Review', jp: 'かなの ふくしゅう' },
       ]}
       introLines={lines}
-      taunt={TAUNTS[phase]}
+      taunt={phase === 2 && !decks.seconds ? { en: 'Can you remember these four?', jp: 'よっつ とも おぼえているか？' } : TAUNTS[phase]}
       victory={{ jp: 'おにを たおした！', en: 'The oni is defeated!' }}
     >
       {q?.kind === 'kana' && (

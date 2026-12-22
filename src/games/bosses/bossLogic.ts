@@ -117,7 +117,7 @@ export function kanaPool(script: Script | 'both'): Kana[] {
 }
 
 /** First clears preview four practised kana, then retest them in a new
- * order under time pressure. Rematches keep the original full deck. */
+ * order at the learner’s pace. Rematches keep the timed full deck. */
 export function oniRound(pool: Kana[], srs: Record<string, SrsCard>, progress?: { stars: number; plays: number }, rng = Math.random) {
   const replay = !!progress?.stars
   const help = replay ? 0 : Math.min(2, progress?.plays ?? 0)
@@ -131,7 +131,7 @@ export function oniRound(pool: Kana[], srs: Record<string, SrsCard>, progress?: 
   const words = kanaWordPool()
   const reviewed = words.filter((w) => srs[item.word(w.id)]?.seen > 0)
   const word = createDeck(!replay && reviewed.length >= 4 ? reviewed : words, (w) => weakness(srs[item.word(w.id)]), rng)
-  return { preview, kana, rapid, word, seconds: replay ? 3 : 5 + help, hearts: 5 + help }
+  return { preview, kana, rapid, word, seconds: replay ? 3 : 0, hearts: 5 + help }
 }
 
 /** Alternative romanisations accepted when typing (Nihon-shiki etc.). */

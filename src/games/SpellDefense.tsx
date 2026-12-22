@@ -3,7 +3,7 @@ import { toRomaji } from 'wanakana'
 import type { GameProps } from './types'
 import type { Review } from '../engine/srs'
 import type { Word } from '../data/vocab'
-import { GameFrame, Hearts, Intro, Jp, KanaInput, useBurst } from '../components/ui'
+import { GameFrame, Hearts, Intro, Jp, KanaInput, SpeakButton, T, useAnswerTimer, useBurst } from '../components/ui'
 import { item } from '../engine/items'
 import { sfx } from '../engine/sfx'
 import { speak } from '../engine/speech'
@@ -15,6 +15,8 @@ import {
   acceptedReadings,
   buildChoices,
   defenseOutcome,
+  defenseRecheck,
+  defenseTarget,
   defenseTuning,
   elementColor as colorOf,
   fallSpeed,
@@ -85,6 +87,8 @@ interface GameState {
   clean: number
   resolved: number
   landed: number
+  /** One entry per destroyed block that took more than one cast. */
+  missed: Word[]
   recent: string[]
   nextSpawnAt: number
   lockUntil: number
@@ -94,6 +98,11 @@ interface GameState {
   last: Block | null
 }
 
+interface Recheck {
+  deck: ReturnType<typeof defenseRecheck>
+  target: number
+}
+
 let uidSeq = 1
 
 export default function SpellDefense({ activity, params, onFinish, onExit }: GameProps<'spell-defense'>) {
@@ -101,7 +110,7 @@ export default function SpellDefense({ activity, params, onFinish, onExit }: Gam
   const goal = Math.max(1, params.goal || 10)
   const tuning = defenseTuning(difficulty)
   const [pool] = useState(() => safePool(params.wordIds))
-  const [phase, setPhase] = useState<'intro' | 'play' | 'end'>('intro')
+  const [phase, setPhase] = useState<'intro' | 'play' | 'end' | Recheck>('intro')
   const [outcome, setOutcome] = useState<ReturnType<typeof defenseOutcome> | null>(null)
   const village = activity.region === 1 && difficulty < 3
   const previous = getState().progress[activity.id]
@@ -126,6 +135,7 @@ export default function SpellDefense({ activity, params, onFinish, onExit }: Gam
     clean: 0,
     resolved: 0,
     landed: 0,
+    missed: [],
     recent: [],
     nextSpawnAt: 0,
     lockUntil: 0,
@@ -159,35 +169,44 @@ export default function SpellDefense({ activity, params, onFinish, onExit }: Gam
     [later],
   )
 
+  const report = useCallback((reachedGoal: boolean, rechecks: Review[] = []) => {
+    if (finished.current) return
+    finished.current = true
+    const s = g.current
+    const recovered = rechecks.filter((r) => r.correct).length
+    const score = s.clean + recovered
+    const passed = defenseOutcome(reachedGoal, score, s.resolved) === 'win'
+    onFinishRef.current({
+      score,
+      maxScore: Math.max(1, s.resolved),
+      passed,
+      reviews: [...s.reviews, ...rechecks],
+      notes: [
+        passed ? `The village is safe! ${s.destroyed} blocks destroyed.`
+          : reachedGoal ? `All ${s.destroyed} blocks cleared. Aim for ${defenseTarget(s.resolved)} correct out of ${s.resolved}.`
+            : `Out of hearts after ${s.destroyed} of ${goal} blocks. Stop them before they land.`,
+        [`${s.clean} on the first cast`, ...(rechecks.length ? [`${recovered} on a second try`] : []), `${s.landed} landed`].join(' · '),
+      ],
+    })
+  }, [goal])
+
   const finish = useCallback(
     (reachedGoal: boolean) => {
       const s = g.current
       if (s.over) return
       s.over = true
       const result = defenseOutcome(reachedGoal, s.clean, s.resolved)
-      const win = result === 'win'
+      if (village && result === 'practice' && s.missed.length > 0) {
+        setPhase({ deck: defenseRecheck(s.missed, pool, difficulty), target: defenseTarget(s.resolved) - s.clean })
+        return
+      }
       setOutcome(result)
       setPhase('end')
-      if (win) sfx.win()
+      if (result === 'win') sfx.win()
       else sfx.lose()
-      later(() => {
-        if (finished.current) return
-        finished.current = true
-        onFinishRef.current({
-          score: s.clean,
-          maxScore: Math.max(1, s.resolved),
-          passed: win,
-          reviews: s.reviews,
-          notes: [
-            win ? `The village is safe! ${s.destroyed} blocks destroyed.`
-              : reachedGoal ? `All ${goal} blocks cleared. Aim for 60% on the first cast.`
-                : `Out of hearts after ${s.destroyed} of ${goal} blocks. Stop them before they land.`,
-            `${s.clean} destroyed on the first cast · ${s.landed} landed`,
-          ],
-        })
-      }, 1400)
+      later(() => report(reachedGoal), 1400)
     },
-    [goal, later],
+    [later, report, village, pool, difficulty],
   )
 
   // ─── Spawning ───────────────────────────────────────────────────────
@@ -292,6 +311,7 @@ export default function SpellDefense({ activity, params, onFinish, onExit }: Gam
         s.destroyed += 1
         s.resolved += 1
         if (!b.failed) s.clean += 1
+        else if (village) s.missed.push(b.word)
         later(() => {
           s.blocks = s.blocks.filter((x) => x !== b)
         }, 380)
@@ -299,7 +319,7 @@ export default function SpellDefense({ activity, params, onFinish, onExit }: Gam
         else if (difficulty < 3) s.nextSpawnAt = performance.now() + spawnDelay(difficulty, s.destroyed)
       }, SHOT_MS)
     },
-    [burst, difficulty, finish, goal, later],
+    [burst, difficulty, finish, goal, later, village],
   )
 
   const castMiss = useCallback(
@@ -412,19 +432,28 @@ export default function SpellDefense({ activity, params, onFinish, onExit }: Gam
     </>
   )
 
-  const introLines =
-    difficulty === 1
-      ? ['Enchanted objects fall toward the village.', 'Cast the matching Japanese spell (tap it, press 1–4, or type the reading).', `Each block that lands costs a heart. Destroy ${goal} blocks. Get 60% right on the first cast.`]
-      : difficulty === 2
-        ? ['Japanese words fall toward the village.', 'Cast their meaning: pick the English (1–4) or type it.', `Blocks fall faster now. Destroy ${goal} blocks. Get 60% right on the first cast.`]
-        : ['A storm of kana! Several blocks fall at once.', 'Type the reading (romaji turns into kana) to blast the matching block.', `Misfires make blocks surge. Destroy ${goal} blocks. Get 60% right on the first cast.`]
-
-  if (extraTime) introLines.push('Fude has slowed the blocks for this attempt.')
-
   if (phase === 'intro') {
+    const introLines = [
+      difficulty === 1
+        ? 'Cast the Japanese spell for each object. Tap, press 1–4 or type its reading.'
+        : difficulty === 2
+          ? 'Choose the English meaning of each falling word. Tap, press 1–4 or type it.'
+          : 'Several blocks fall at once. Type the reading in romaji. Misfires make blocks surge.',
+      `Destroy ${goal} blocks. Each one that lands costs a heart. Aim for 60% right on the first cast.`,
+    ]
+    if (village) introLines.push('Finish the wave below 60% and you can retry missed spells without a timer.')
+    if (extraTime) introLines.push('Fude has slowed the blocks for this attempt.')
     return (
       <GameFrame title={activity.title} jp={activity.jp} onExit={onExit} right={right}>
         <Intro title={activity.title} jp={activity.jp} lines={introLines} onStart={() => setPhase('play')} />
+      </GameFrame>
+    )
+  }
+
+  if (typeof phase === 'object') {
+    return (
+      <GameFrame title={activity.title} jp={activity.jp} onExit={onExit} right={right}>
+        <DefenseRecheck {...phase} difficulty={difficulty} onDone={(answers) => report(true, answers)} />
       </GameFrame>
     )
   }
@@ -552,5 +581,77 @@ export default function SpellDefense({ activity, params, onFinish, onExit }: Gam
         </div>
       )}
     </GameFrame>
+  )
+}
+
+/** One untimed attempt per missed block. Stop as soon as the player
+ * earns a star so clean runs remain the way to earn extra stars. */
+function DefenseRecheck({ deck, difficulty, target, onDone }: Recheck & {
+  difficulty: Difficulty
+  onDone: (answers: Review[]) => void
+}) {
+  const [answers, setAnswers] = useState<{ choice: string; review: Review }[]>([])
+  const [index, setIndex] = useState(0)
+  const { word, choices } = deck[index]
+  const picked = answers[index]?.choice
+  const elapsed = useAnswerTimer(choices)
+  const remaining = target - answers.filter((a) => a.review.correct).length
+  const last = remaining === 0 || remaining > deck.length - answers.length
+
+  const choose = useCallback((w: Word) => {
+    if (picked) return
+    const correct = w.id === word.id
+    setAnswers([...answers, { choice: w.id, review: { itemId: item.word(word.id), correct, ms: elapsed() } }])
+    if (correct) sfx.correct()
+    else sfx.wrong()
+    void speak(word.kana)
+  }, [answers, elapsed, picked, word])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || picked || e.ctrlKey || e.altKey || e.metaKey) return
+      const choice = choices[Number(e.key) - 1]
+      if (choice) {
+        e.preventDefault()
+        choose(choice)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [choices, choose, picked])
+
+  return (
+    <div className="card sd-recheck">
+      <strong><T en="Wave complete! Second chance" jp="まもれた！もういちど" /></strong>
+      <span className="muted" role="status">
+        {remaining === 0
+          ? <T en="You earned a star!" jp="ほしを かくとく！" />
+          : last ? <T en="Let’s practise these spells again." jp="また れんしゅうしよう。" />
+            : <T en={`Recall ${remaining} more for a star. No timer.`} jp={`あと${remaining}もんで ほしを かくとく。じかんは あるよ。`} />}
+      </span>
+      <div className="prompt">
+        {difficulty === 1 ? <span>{word.emoji} {word.en}</span> : <Jp text={word.jp} reading={word.kana} big />}
+      </div>
+      <div className="choices sd-choices">
+        {choices.map((w, i) => {
+          const state = picked ? (w.id === word.id ? 'correct' : w.id === picked ? 'wrong' : '') : ''
+          return (
+            <button type="button" className={`choice ${state}`} key={w.id} disabled={!!picked} onClick={() => choose(w)}>
+              <span className="sd-key">{i + 1}</span>
+              {difficulty === 1 ? <Jp text={w.jp} reading={w.kana} /> : w.en}
+            </button>
+          )
+        })}
+      </div>
+      {picked && (
+        <div className="sd-feedback">
+          <span><Jp text={word.jp} reading={word.kana} /> = {word.en}</span>
+          <SpeakButton text={word.kana} />
+          <button type="button" className="btn btn-primary" autoFocus onClick={() => last ? onDone(answers.map((a) => a.review)) : setIndex(index + 1)}>
+            {last ? <T en="See results" jp="けっか" /> : <T en="Continue" jp="つぎへ" />}
+          </button>
+        </div>
+      )}
+    </div>
   )
 }

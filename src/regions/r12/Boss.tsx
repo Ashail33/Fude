@@ -44,6 +44,7 @@ export default function Boss({ activity, onFinish, onExit }: GameProps<'boss-han
   const [shown, setShown] = useState(false)
 
   const battle = useBossBattle({
+    activityId: activity.id,
     maxHp: 12,
     hearts: 4,
     phaseAt: [8, 4],

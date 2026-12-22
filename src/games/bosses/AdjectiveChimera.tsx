@@ -27,6 +27,7 @@ export default function AdjectiveChimera({ activity, onFinish, onExit }: GamePro
   const [reveal, setReveal] = useState<{ ok: boolean; adjOk: boolean; nounOk: boolean } | null>(null)
 
   const battle = useBossBattle({
+    activityId: activity.id,
     maxHp: 9,
     hearts: 5,
     phaseAt: [6, 3],

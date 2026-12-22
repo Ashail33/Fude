@@ -92,6 +92,10 @@ export interface GameResult {
   maxScore: number
   /** Override pass/fail (bosses: did the player win?). Defaults to accuracy ≥ 60%. */
   passed?: boolean
+  /** A win from a saved boss phase earns a clear, with higher stars reserved for full runs. */
+  resumed?: boolean
+  /** Already scheduled at lesson or boss checkpoints. Keep them in the results without grading twice. */
+  savedReviewCount?: number
   /** Every answer given, for the spaced-repetition engine. */
   reviews: Review[]
   /** Item ids used in a boss-defeating blow (Mnemonic Bloom emotional anchor). */

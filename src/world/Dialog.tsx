@@ -24,12 +24,18 @@ import { uiSound } from '../ui/sound'
 import { Sprite } from './Sprite'
 import type { Line } from './types'
 
+export interface ReviewStep {
+  kind: 'recall'
+  wordId: string
+  onResult: (ok: boolean) => Step[] | void
+}
+
 export type Step =
   | { kind: 'say'; speaker?: Line; portrait?: SpriteId; line: Line; voice?: boolean; /** Illustrated portrait of its own (folklore spirits), over the sprite's. */ hd?: string }
-  | { kind: 'activity'; activity: Activity; speaker?: Line; portrait?: SpriteId }
+  | { kind: 'activity'; activity: Activity; speaker?: Line; portrait?: SpriteId; review?: ReviewStep }
   | { kind: 'choice'; prompt: Line; options: { id: string; label: Line }[]; onPick: (id: string) => Step[] | void }
   | { kind: 'kana'; prompt: Line; answer: string; onResult: (ok: boolean) => Step[] | void }
-  | { kind: 'recall'; wordId: string; onResult: (ok: boolean) => Step[] | void }
+  | ReviewStep
   /** Word magic: type (or tap) a word; `onCast` gets it as hiragana. `plain` hides the grimoire chips (riddles). */
   | { kind: 'cast'; prompt: Line; plain?: boolean; onCast: (kana: string) => Step[] | void }
 
@@ -196,16 +202,22 @@ function lockReason(a: Activity, p: ReturnType<typeof usePlayer>): Line | null {
   return { jp: `まず『${prev.jp}』を クリアしよう。`, en: `Complete “${prev.title}” first.` }
 }
 
-function ActivityStep({ step, onStart, onNext }: { step: Extract<Step, { kind: 'activity' }>; onStart: (a: Activity) => void; onNext: () => void }) {
+function ActivityStep({ step, onStart, onNext }: { step: Extract<Step, { kind: 'activity' }>; onStart: (a: Activity) => void; onNext: (more?: Step[]) => void }) {
   const p = usePlayer()
   const a = step.activity
   const stars = p.progress[a.id]?.stars ?? 0
   const lock = lockReason(a, p)
   const region = REGIONS.find((r) => r.id === a.region)
   const stage = STAGE_LABEL[a.stage]
-  useEffect(() => {
-    if (lock) sfx.wrong()
-  }, [lock])
+  // An optional review never replaces or delays the host's main action.
+  const review = step.review
+  const actions = lock
+    ? [{ id: 'close', label: <Bi line={{ jp: 'とじる', en: 'Close' }} /> }]
+    : [
+        { id: 'yes', label: <Bi line={{ jp: 'はい', en: 'Yes' }} /> },
+        { id: 'no', label: <Bi line={{ jp: 'いいえ', en: 'No' }} /> },
+      ]
+  if (review) actions.push({ id: 'practice', label: <Bi line={{ jp: 'れんしゅう', en: 'Practise word' }} /> })
   return (
     <div className="dq-activity">
       <div className="dq-card">
@@ -222,28 +234,26 @@ function ActivityStep({ step, onStart, onNext }: { step: Extract<Step, { kind: '
         <p className="dq-card-desc">{a.description}</p>
         {region && <div className="dq-card-region">{region.jp} · {region.name}</div>}
       </div>
-      {lock ? (
-        <div className="dq-choice">
+      <div className="dq-choice">
+        {lock ? (
           <div className="dq-lock">
             <Sprite id="lock" scale={2} />
             <Bi line={lock} />
           </div>
-          <CommandMenu items={[{ id: 'close', label: <Bi line={{ jp: 'とじる', en: 'Close' }} /> }]} onSelect={onNext} onCancel={onNext} />
-        </div>
-      ) : (
-        <div className="dq-choice">
+        ) : (
           <Bi line={{ jp: '挑戦しますか？', en: 'Take the challenge?' }} className="dq-q" />
-          <CommandMenu
-            columns={2}
-            items={[
-              { id: 'yes', label: <Bi line={{ jp: 'はい', en: 'Yes' }} /> },
-              { id: 'no', label: <Bi line={{ jp: 'いいえ', en: 'No' }} /> },
-            ]}
-            onSelect={(id) => (id === 'yes' ? onStart(a) : onNext())}
-            onCancel={onNext}
-          />
-        </div>
-      )}
+        )}
+        <CommandMenu
+          columns={actions.length === 2 ? 2 : 1}
+          items={actions}
+          onSelect={(id) => {
+            if (id === 'yes') onStart(a)
+            else if (id === 'practice' && review) onNext([review, { ...step, review: undefined }])
+            else onNext()
+          }}
+          onCancel={() => onNext()}
+        />
+      </div>
     </div>
   )
 }
@@ -336,42 +346,28 @@ function CastStep({ step, onCast }: { step: Extract<Step, { kind: 'cast' }>; onC
   )
 }
 
-const RECALL_MS = 6000
-
-function RecallStep({ step, onResult }: { step: Extract<Step, { kind: 'recall' }>; onResult: (ok: boolean) => void }) {
+function RecallStep({ step, onResult, onLater }: { step: ReviewStep; onResult: (ok: boolean) => void; onLater: () => void }) {
   const word = WORD_BY_ID.get(step.wordId)!
   const options = useMemo(() => shuffle([word, ...distractors(VOCAB, word, 3, (w) => w.en)]), [word])
   const start = useRef(performance.now())
-  const [left, setLeft] = useState(1)
   const [picked, setPicked] = useState<string | null>(null)
-  const resolve = (id: string | null) => {
+  const timer = useRef<number | undefined>(undefined)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const resolve = (id: string) => {
     if (picked) return
+    if (id === 'later') return onLater()
     const ok = id === word.id
-    setPicked(id ?? 'timeout')
+    setPicked(id)
     recordReviews([{ itemId: item.word(word.id), correct: ok, ms: Math.round(performance.now() - start.current) }])
     if (ok) {
       sfx.correct()
       void speak(word.kana)
     } else sfx.wrong()
-    setTimeout(() => onResult(ok), ok ? 700 : 1600)
+    timer.current = window.setTimeout(() => onResult(ok), ok ? 700 : 1600)
   }
-  const res = useRef(resolve)
-  res.current = resolve
-  useEffect(() => {
-    if (picked) return
-    const id = setInterval(() => {
-      const l = 1 - (performance.now() - start.current) / RECALL_MS
-      setLeft(Math.max(0, l))
-      if (l <= 0) res.current(null)
-    }, 100)
-    return () => clearInterval(id)
-  }, [picked])
   return (
     <div className="dq-msg dq-recall">
-      <div className="recall-bar">
-        <span style={{ width: `${left * 100}%` }} />
-      </div>
-      <div className={`dq-recall-word ${picked ? '' : 'fading'}`} lang="ja">
+      <div className="dq-recall-word" lang="ja">
         {word.jp}
       </div>
       {picked ? (
@@ -379,7 +375,15 @@ function RecallStep({ step, onResult }: { step: Extract<Step, { kind: 'recall' }
           {picked === word.id ? <Bi line={{ jp: 'もどった！', en: 'It’s solid again!' }} /> : `${word.jp}（${word.kana}）= ${word.en}`}
         </div>
       ) : (
-        <CommandMenu columns={2} items={options.map((o) => ({ id: o.id, label: `${o.emoji} ${o.en}` }))} onSelect={(id) => resolve(id)} />
+        <CommandMenu
+          columns={2}
+          items={[
+            ...options.map((o) => ({ id: o.id, label: `${o.emoji} ${o.en}` })),
+            { id: 'later', label: <Bi line={{ jp: 'あとで', en: 'Later' }} /> },
+          ]}
+          onSelect={resolve}
+          onCancel={onLater}
+        />
       )}
     </div>
   )
@@ -460,7 +464,7 @@ export function Dialog({ steps, speaker, onClose, onStart }: { steps: Step[]; sp
       body = <SayStep key={i} step={step} onNext={() => next()} bust={hdOfStep(step)} onTalking={setTalking} voice={stepVoice} cried={cries} />
       break
     case 'activity':
-      body = <ActivityStep key={i} step={step} onStart={onStart} onNext={() => next()} />
+      body = <ActivityStep key={i} step={step} onStart={onStart} onNext={next} />
       break
     case 'choice':
       body = (
@@ -474,7 +478,7 @@ export function Dialog({ steps, speaker, onClose, onStart }: { steps: Step[]; sp
       body = <KanaStep key={i} step={step} onResult={(ok) => next(step.onResult(ok))} />
       break
     case 'recall':
-      body = <RecallStep key={i} step={step} onResult={(ok) => next(step.onResult(ok))} />
+      body = <RecallStep key={i} step={step} onResult={(ok) => next(step.onResult(ok))} onLater={() => next()} />
       break
     case 'cast':
       body = <CastStep key={i} step={step} onCast={(k) => next(k ? step.onCast(k) : undefined)} />

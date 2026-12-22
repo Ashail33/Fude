@@ -4,6 +4,9 @@ import {
   ambiguous,
   buildChoices,
   comboMultiplier,
+  defenseOutcome,
+  defenseRecheck,
+  defenseTarget,
   directionFor,
   enemyTravelMs,
   fallSpeed,
@@ -17,6 +20,7 @@ import {
   safePool,
   soundAlike,
   spawnDelay,
+  speedCastFloor,
   speedCastScore,
 } from './recognition'
 
@@ -108,6 +112,31 @@ describe('choices', () => {
 })
 
 describe('spell defense curve', () => {
+  it('creates one fresh question per missed block, even when a word appeared twice', () => {
+    const pool = VOCAB.filter((w) => w.region === 1)
+    const missed = [pool[3], pool[0], pool[3]]
+    for (const difficulty of [1, 2] as const) {
+      const deck = defenseRecheck(missed, pool, difficulty)
+      expect(deck.map((q) => q.word.id).sort()).toEqual(missed.map((w) => w.id).sort())
+      for (const q of deck) {
+        expect(q.choices.filter((c) => c.id === q.word.id)).toHaveLength(1)
+        expect(q.choices.every((c) => c.region === 1)).toBe(true)
+        expect(new Set(q.choices.map((c) => c.id)).size).toBe(4)
+      }
+    }
+    expect(defenseRecheck([], pool, 2)).toEqual([])
+  })
+
+  it('requires 60% even on a second try and includes landed blocks', () => {
+    expect(defenseTarget(8)).toBe(5)
+    expect(defenseTarget(12)).toBe(8)
+    // Four first casts and one successful recheck out of eight.
+    expect(defenseOutcome(true, 4, 8)).toBe('practice')
+    expect(defenseOutcome(true, 4 + 1, 8)).toBe('win')
+    expect(defenseOutcome(true, 4 + 1, 9)).toBe('practice')
+    expect(defenseOutcome(false, 8, 8)).toBe('lose')
+  })
+
   it('speeds up with success, capped at 2×', () => {
     expect(fallSpeed(1, 5)).toBeGreaterThan(fallSpeed(1, 0))
     expect(fallSpeed(1, 1000)).toBeCloseTo(fallSpeed(1, 0) * 2)
@@ -133,6 +162,22 @@ describe('spell defense curve', () => {
 })
 
 describe('speed casting', () => {
+  it('allows 50% more travel time while working towards a first clear', () => {
+    expect(enemyTravelMs(0, 0, true)).toBe(10500)
+    for (const [streak, answered] of [[0, 0], [4, 7], [22, 38]]) {
+      const normal = enemyTravelMs(streak, answered)
+      expect(enemyTravelMs(streak, answered, false)).toBe(normal)
+      expect(enemyTravelMs(streak, answered, true)).toBe(normal * 1.5)
+    }
+  })
+  it('keeps the minimum shown at the start consistent with the final score', () => {
+    expect(speedCastFloor(60)).toBe(10)
+    expect(speedCastFloor(45)).toBe(7)
+    const floor = speedCastFloor(60)
+    expect(speedCastScore(5, 6, 60).maxScore).toBe(floor)
+    expect(speedCastScore(6, 9, 60)).toEqual({ score: 6, maxScore: floor })
+    expect(speedCastScore(8, 12, 60).maxScore).toBe(12)
+  })
   it('combo multiplier grows every 3 and caps at 4', () => {
     expect([0, 2, 3, 6, 9, 30].map(comboMultiplier)).toEqual([1, 1, 2, 3, 4, 4])
   })

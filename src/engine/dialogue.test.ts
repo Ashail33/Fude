@@ -7,6 +7,7 @@ import {
   answerMatches,
   choose,
   currentNode,
+  dialoguePassed,
   scenarioWordIds,
   scoreOf,
   startDialogue,
@@ -79,6 +80,17 @@ describe('scenario data', () => {
 
 describe('village shop', () => {
   const s = sc('village-shop')
+  it('credits a finished conversation with one heart remaining without inflating accuracy', () => {
+    let st = startDialogue(s)
+    for (let i = 0; i < 4; i++) st = pickWrong(s, st).state
+    expect(dialoguePassed(s, st)).toBe(false)
+    expect(dialoguePassed(s, pickWrong(s, st).state)).toBe(false)
+    for (let i = 0; i < 5; i++) st = pickCorrect(s, st).state
+    expect(st).toMatchObject({ hearts: 1, outcome: 'win', correct: 5, answered: 9 })
+    expect(dialoguePassed(s, st)).toBe(true)
+    expect(dialoguePassed(sc('bridge-guard'), st)).toBe(false)
+    expect(scoreOf(st)).toEqual({ score: 10, maxScore: 18 })
+  })
   it('grants the three spells then moves to thanks', () => {
     let st = pickCorrect(s, startDialogue(s)).state
     expect(st.nodeId).toBe('shop')

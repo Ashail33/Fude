@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import type { GameResult } from '../types'
 import type { Review } from '../../engine/srs'
 import { sfx } from '../../engine/sfx'
+import { applyReviews, getState, isPassed, setState } from '../../engine/store'
 import { useBurst } from '../../components/ui'
 
 /** Keep a ref pointing at the latest value without writing it during render. */
@@ -18,6 +19,7 @@ export function useLatest<T>(value: T) {
 export type BattleStatus = 'intro' | 'fight' | 'phase' | 'won' | 'lost'
 
 export interface BossConfig {
+  activityId: string
   maxHp: number
   hearts: number
   /** Boss HP values at which the next phase begins (descending), e.g. [8, 4]. */
@@ -48,6 +50,7 @@ export interface Battle {
   maxHearts: number
   phase: number
   phases: number
+  checkpoints: boolean
   status: BattleStatus
   /** True while feedback is showing — ignore input. */
   busy: boolean
@@ -63,9 +66,18 @@ export interface Battle {
 
 export function useBossBattle(cfg: BossConfig): Battle {
   const cfgRef = useLatest(cfg)
-  const [hp, setHp] = useState(cfg.maxHp)
+  // A checkpoint restarts the unfinished phase at full hearts. Read it only
+  // once per attempt, even though saving a phase also updates the player.
+  const [{ startPhase, checkpoints }] = useState(() => {
+    const player = getState()
+    const firstClear = !isPassed(player, cfg.activityId)
+    const saved = player.bossCheckpoints?.[cfg.activityId] ?? 0
+    const valid = Number.isInteger(saved) && saved > 0 && saved <= cfg.phaseAt.length
+    return { startPhase: firstClear && valid ? saved : 0, checkpoints: firstClear }
+  })
+  const [hp, setHp] = useState(startPhase ? cfg.phaseAt[startPhase - 1] : cfg.maxHp)
   const [hearts, setHearts] = useState(cfg.hearts)
-  const [phase, setPhase] = useState(0)
+  const [phase, setPhase] = useState(startPhase)
   const [status, setStatus] = useState<BattleStatus>('intro')
   const [busy, setBusy] = useState(false)
   const [turn, setTurn] = useState(0)
@@ -74,8 +86,8 @@ export function useBossBattle(cfg: BossConfig): Battle {
   const [shaking, setShaking] = useState(false)
   const [burst, fire] = useBurst()
 
-  const live = useRef({ hp: cfg.maxHp, hearts: cfg.hearts, phase: 0, status: 'intro' as BattleStatus, busy: false })
-  const log = useRef({ reviews: [] as Review[], correct: 0, total: 0 })
+  const live = useRef({ hp, hearts, phase, status: 'intro' as BattleStatus, busy: false })
+  const log = useRef({ reviews: [] as Review[], savedReviewCount: 0, correct: 0, total: 0 })
   const finished = useRef(false)
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>())
   const popId = useRef(0)
@@ -122,22 +134,27 @@ export function useBossBattle(cfg: BossConfig): Battle {
   const finish = useCallback((passed: boolean, heroic?: string[]) => {
     if (finished.current) return
     finished.current = true
-    const { reviews, correct, total } = log.current
+    const { reviews, correct, total, savedReviewCount } = log.current
+    const notes = [`${correct} / ${total} spells landed this attempt.`]
+    if (passed && startPhase) notes.push('One star for finishing from a checkpoint. Replay the full battle to earn more.')
+    if (!passed && checkpoints && live.current.phase) notes.push(`Your next attempt starts at phase ${live.current.phase + 1} with full hearts.`)
     cfgRef.current.onFinish({
       score: correct,
       maxScore: Math.max(1, total),
       passed,
       reviews,
+      savedReviewCount,
+      resumed: startPhase > 0,
       heroic: passed ? heroic : undefined,
-      notes: [`${correct} / ${total} spells landed`],
+      notes,
     })
-  }, [cfgRef])
+  }, [cfgRef, checkpoints, startPhase])
 
   const start = useCallback(() => {
     if (live.current.status !== 'intro') return
     setSt('fight')
-    next(0)
-  }, [next])
+    next(startPhase)
+  }, [next, startPhase])
 
   const resolve = useCallback(
     (ok: boolean, reviews: Review[], opts: ResolveOpts = {}) => {
@@ -171,6 +188,16 @@ export function useBossBattle(cfg: BossConfig): Battle {
         const np = cfgNow.phaseAt.filter((t) => nhp <= t).length
         const delay = opts.delay ?? 950
         if (np > L.phase) {
+          if (checkpoints) {
+            // Commit the reviews and the checkpoint together before the
+            // transition. The final result pays XP once and reviews the tail.
+            const pending = log.current.reviews.slice(log.current.savedReviewCount)
+            setState((s) => ({
+              ...applyReviews(s, pending),
+              bossCheckpoints: { ...s.bossCheckpoints, [cfgNow.activityId]: np },
+            }))
+            log.current.savedReviewCount = log.current.reviews.length
+          }
           after(delay, () => {
             setSt('phase')
             sfx.levelUp()
@@ -215,7 +242,7 @@ export function useBossBattle(cfg: BossConfig): Battle {
         }
       }
     },
-    [after, cfgRef, finish, fire, next, pop],
+    [after, cfgRef, checkpoints, finish, fire, next, pop],
   )
 
   return {
@@ -225,6 +252,7 @@ export function useBossBattle(cfg: BossConfig): Battle {
     maxHearts: cfg.hearts,
     phase,
     phases: cfg.phaseAt.length + 1,
+    checkpoints,
     status,
     busy,
     turn,

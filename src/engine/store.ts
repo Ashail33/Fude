@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { ACTIVITIES, ACTIVITY_BY_ID, activitiesFor, bossOf, prevRegion, REGIONS } from '../data/regions'
 import { RADICALS } from '../data/kanji'
+import type { LessonDraft } from '../games/lessonSteps'
 import type { Activity, GameResult } from '../games/types'
 import { EFFECTS, levelForXp, OUTFITS } from './rewards'
 import { HIRAGANA, KATAKANA, type Kana } from '../data/kana'
@@ -60,6 +61,9 @@ export interface PlayerState {
   shards: number
   srs: Record<string, SrsCard>
   progress: Record<string, ActivityProgress>
+  /** In-progress lessons and zero-based boss phases, absent from older saves. */
+  lessonDrafts?: Record<string, LessonDraft>
+  bossCheckpoints?: Record<string, number>
   /** Elemental spells obtained from NPCs. */
   spells: string[]
   discoveredKanji: string[]
@@ -395,6 +399,7 @@ export function starsFor(result: GameResult): number {
   const acc = result.maxScore > 0 ? result.score / result.maxScore : 0
   const passed = result.passed ?? acc >= 0.6
   if (!passed) return 0
+  if (result.resumed) return 1
   if (acc >= 0.95) return 3
   if (acc >= 0.8) return 2
   return 1
@@ -411,6 +416,14 @@ export function applyReviews(s: PlayerState, reviews: Review[], now = Date.now()
 
 export function recordReviews(reviews: Review[]) {
   setState((s) => applyReviews(s, reviews))
+}
+
+/** Store the cursor and any newly graded answers in one save, even on a mid-lesson exit. */
+export function saveLesson(id: string, draft: LessonDraft, scheduled: number) {
+  setState((s) => ({
+    ...applyReviews(s, draft.reviews.slice(scheduled)),
+    lessonDrafts: { ...s.lessonDrafts, [id]: draft },
+  }))
 }
 
 export interface Outcome {
@@ -454,7 +467,17 @@ export function recordResult(activity: Activity, result: GameResult, durationMs:
       ? before.streak
       : { last: day, count: before.streak.last === yesterday ? before.streak.count + 1 : 1 }
 
-  let s = applyReviews(before, result.reviews)
+  let s = applyReviews(before, result.reviews.slice(result.savedReviewCount ?? 0))
+  if (s.lessonDrafts?.[activity.id]) {
+    const lessonDrafts = { ...s.lessonDrafts }
+    delete lessonDrafts[activity.id]
+    s = { ...s, lessonDrafts }
+  }
+  if (stars > 0 && s.bossCheckpoints?.[activity.id] !== undefined) {
+    const bossCheckpoints = { ...s.bossCheckpoints }
+    delete bossCheckpoints[activity.id]
+    s = { ...s, bossCheckpoints }
+  }
   const heroic = { ...s.heroic }
   for (const id of result.heroic ?? []) heroic[id] = { activityId: activity.id, title: activity.title, at: Date.now() }
   const d = s.daily[day] ?? { xp: 0, ms: 0, games: 0 }

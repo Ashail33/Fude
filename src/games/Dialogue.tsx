@@ -8,6 +8,7 @@ import {
   advance,
   choose,
   currentNode,
+  dialoguePassed,
   fill,
   scoreOf,
   startDialogue,
@@ -152,9 +153,9 @@ function DialogueGame({
       if (s.jailed) notes.push(`Thrown in the dungeon ${s.jailed}× — apologies learned!`)
       if (s.hintsUsed) notes.push(`Hints used: ${s.hintsUsed}`)
       notes.push(`${mainNpc.jp}: trust ${s.trust}/${sc.trustMax}`)
-      onFinish({ score, maxScore, reviews: s.reviews, passed: s.outcome === 'win' && score / maxScore >= 0.6, notes })
+      onFinish({ score, maxScore, reviews: s.reviews, passed: dialoguePassed(sc, s), notes })
     },
-    [onFinish, mainNpc, sc.trustMax],
+    [onFinish, mainNpc, sc],
   )
 
   // Speak each new NPC line (and correct answers).

@@ -53,6 +53,7 @@ export default function Boss({ activity, onFinish, onExit }: GameProps<'boss-nur
   const [swell, setSwell] = useState(0)
 
   const battle = useBossBattle({
+    activityId: activity.id,
     maxHp: 12,
     hearts: 5,
     phaseAt: [8, 4],

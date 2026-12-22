@@ -164,6 +164,7 @@ export default function Boss({ activity, onFinish, onExit }: GameProps<'boss-yuk
   const [warmth, setWarmth] = useState(2)
 
   const battle = useBossBattle({
+    activityId: activity.id,
     maxHp: 12,
     hearts: 5,
     phaseAt: [8, 4],

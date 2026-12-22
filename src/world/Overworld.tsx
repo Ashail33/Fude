@@ -17,15 +17,15 @@ import { xpForLevel } from '../engine/rewards'
 import { sfx } from '../engine/sfx'
 import { speak } from '../engine/speech'
 import { strength } from '../engine/srs'
-import { activityUnlocked, addItem, getState, grantRewards, isPassed, level, markOpened, markScene, recordEpisodes, regionUnlocked, setFlag, setWorldPos, usePlayer, type PlayerState } from '../engine/store'
+import { activityUnlocked, addItem, getState, grantRewards, isPassed, level, markOpened, recordEpisodes, regionUnlocked, setFlag, setState, setWorldPos, usePlayer, type PlayerState } from '../engine/store'
 import type { Activity } from '../games/types'
-import { fadingAnchors, fadingIn, placeAt } from '../engine/palace'
+import { fadingAnchors, placeAt } from '../engine/palace'
 import { ensureStories, placesOf } from '../engine/palaceAI'
 import { ENTITY_HD } from '../art/hd'
-import { owedMemories } from '../story/chronicle'
+import { autoScene, deferScenes, returnScenes } from './storyQueue'
 import { Cutscene, hasScene } from '../story/Cutscene'
 import { GameMenu } from '../ui/GameMenu'
-import { Bi, Dialog, type Step } from './Dialog'
+import { Bi, Dialog, type ReviewStep, type Step } from './Dialog'
 import { palaceSteps } from './palaceSteps'
 import { nextActivity, nextObjective } from './progress'
 import { entityAt, OPPOSITE, World } from './engine'
@@ -186,11 +186,12 @@ export default function Overworld() {
     return () => clearTimeout(t)
   }, [p.episodes])
 
-  const [scenes, setScenes] = useState<{ id: string; then?: () => void }[]>([])
+  const [scenes, setScenes] = useState<{ id: string; then?: () => void; canDefer?: boolean }[]>([])
   const [menu, setMenu] = useState(false)
   const [travel, setTravel] = useState(false)
   const [banner, setBanner] = useState<{ jp: string; en: string; key: number } | null>(null)
-  const [toast, setToast] = useState<{ line: Line; key: number } | null>(null)
+  const [toast, setToast] = useState<{ line: Line; key: number; travel?: boolean } | null>(null)
+  const [visible, setVisible] = useState(() => !document.hidden)
   const [run, setRun] = useState(false)
   /** Camera view (3D only): the angled diorama, overhead, or first person. */
   const [camMode, setCamModeState] = useState<CamMode | null>(null)
@@ -253,14 +254,11 @@ export default function Overworld() {
       lastBanner = id
       savePos(true)
       const arrive = `arrive-${id}`
-      if (!m.spec.interior && hasScene(arrive) && !s.seenScenes.includes(arrive)) setScenes((q) => [...q, { id: arrive }])
-      else if (!m.spec.interior && travelReady(s) && !travelTaught(s)) {
-        // a second region is open: Fude teaches the travel spell, once
-        setFlag(TRAVEL_HINT)
-        setTimeout(() => showToast({ jp: 'あたらしい じゅもん！ 「たび」と となえると、ちずが ひらいて とんで いけるよ。', en: 'New spell! Cast たび (journey) and a map opens: fly to any region you have reached.' }), 2600)
-      } else if (!m.spec.interior && Math.random() < 0.5) setTimeout(() => showToast(fudeHint(getState(), m, hintN.current++)), 2600)
+      if (!m.spec.interior && autoScene(s, arrive)) {
+        setScenes((q) => q.some((entry) => entry.id === arrive) ? q : [...q, { id: arrive, canDefer: true }])
+      }
     },
-    [savePos, showToast],
+    [savePos],
   )
 
   /** Fade to black, run `fn`, fade back in. */
@@ -363,11 +361,11 @@ export default function Overworld() {
         return { steps, speaker }
       }
 
-      // Ghost re-solidifying (words not practised lately).
+      // Faded words are an invitation to practise. Only a deliberate answer counts.
+      let review: ReviewStep | undefined
       if (spec.word && infoRef.current.ghosts.has(spec.id)) {
         const w = WORD_BY_ID.get(spec.word)!
-        steps.push({ kind: 'say', line: { jp: `${spec.name?.jp ?? ''}が きえかけている！ ことばで つなぎとめよう！`, en: `The ${spec.name?.en ?? 'landmark'} is fading! Anchor it with its word!` }, voice: false })
-        steps.push({
+        review = {
           kind: 'recall',
           wordId: w.id,
           onResult: (ok) => {
@@ -376,8 +374,20 @@ export default function Overworld() {
             if (map) recordEpisodes([item.word(w.id)], { map, anchor: spec.id, how: 'recall' })
             return [{ kind: 'say', line: { jp: `${w.jp}（${w.kana}）が もどった！`, en: `${w.en} is solid again!` } }]
           },
-        })
-        if (spec.kind === 'landmark') return { steps, speaker }
+        }
+        if (spec.kind === 'landmark') {
+          const question = review
+          steps.push({
+            kind: 'choice',
+            prompt: { jp: 'ことばを れんしゅうする？', en: 'Practise this fading word?' },
+            options: [
+              { id: 'later', label: { jp: 'あとで', en: 'Later' } },
+              { id: 'practice', label: { jp: 'れんしゅう', en: 'Practise' } },
+            ],
+            onPick: (id) => id === 'practice' ? [question] : [],
+          })
+          return { steps, speaker }
+        }
       }
 
       if (spec.kind === 'landmark') {
@@ -401,13 +411,13 @@ export default function Overworld() {
       // retain the usual lock explanation if none are available yet.
       const open = hosted.filter((a) => activityUnlocked(s, a))
       const acts = open.length ? open.sort((a, b) => Number(isPassed(s, a.id)) - Number(isPassed(s, b.id))) : hosted
-      if (acts.length === 1) steps.push({ kind: 'activity', activity: acts[0], speaker, portrait })
+      if (acts.length === 1) steps.push({ kind: 'activity', activity: acts[0], speaker, portrait, review })
       else if (acts.length > 1)
         steps.push({
           kind: 'choice',
           prompt: { jp: 'どれに ちょうせんする？', en: 'Which will you attempt?' },
           options: acts.map((a) => ({ id: a.id, label: { jp: a.jp, en: a.title } })),
-          onPick: (id) => [{ kind: 'activity', activity: ACTIVITY_BY_ID.get(id)!, speaker, portrait }],
+          onPick: (id) => [{ kind: 'activity', activity: ACTIVITY_BY_ID.get(id)!, speaker, portrait, review }],
         })
       return { steps, speaker }
     },
@@ -563,14 +573,11 @@ export default function Overworld() {
         if (e.spec.sprite && !e.big) e.dir = OPPOSITE[wd.player.dir]
         wd.talking = e
         const d = interactSteps(e)
-        // a memory-palace place: offer its memories after its usual lines
-        const locus = placeAt(getState(), wd.map.spec.id, e.spec.id)
-        const extra = locus ? palaceSteps(locus) : []
-        // hosts with a trial or a question ask theirs last; they only offer memories when some are fading
-        const ask = d.steps.findIndex((x) => x.kind === 'activity' || x.kind === 'choice' || x.kind === 'cast' || x.kind === 'kana' || x.kind === 'recall')
-        if (!extra.length || (ask >= 0 && !fadingIn(getState(), locus!).length)) setDialog(d)
-        else if (ask < 0) setDialog({ ...d, steps: [...d.steps, ...extra] })
-        else setDialog({ ...d, steps: [...d.steps.slice(0, ask), ...extra, ...d.steps.slice(ask)] })
+        // A host's own activity or question comes first. The Palace panel
+        // still offers these memories without interrupting the interaction.
+        const hasAction = d.steps.some((step) => step.kind !== 'say')
+        const locus = !hasAction && placeAt(getState(), wd.map.spec.id, e.spec.id)
+        setDialog(locus ? { ...d, steps: [...d.steps, ...palaceSteps(locus)] } : d)
       },
       onEncounter: () => {
         busy.current = true
@@ -603,16 +610,11 @@ export default function Overworld() {
     r.fade = 1
     loadMap(m.id, x, y, dir)
 
-    // Story beats owed after returning from a boss fight.
-    const owed: { id: string }[] = []
-    for (const { id: rg } of REGIONS) {
-      const id = `post-boss-r${rg}`
-      if (isPassed(s, bossOf(rg).id) && hasScene(id) && !s.seenScenes.includes(id)) owed.push({ id })
-    }
-    if (isPassed(s, 'r5-dragon') && hasScene('ending') && !s.seenScenes.includes('ending')) owed.push({ id: 'ending' })
-    // Fude's memories the player has earned but not yet seen
-    for (const id of owedMemories(s)) if (hasScene(id)) owed.push({ id })
-    if (owed.length) setScenes((q) => [...owed, ...q])
+    const owed = returnScenes(s)
+    if (owed.length) setScenes((q) => [
+      ...owed.map((id) => ({ id, canDefer: true })),
+      ...q.filter(({ id }) => !owed.includes(id)),
+    ])
 
     let raf = 0
     let last = performance.now()
@@ -720,20 +722,40 @@ export default function Overworld() {
     if (!dialog && Wd.current) Wd.current.talking = null
   }, [isModal, dialog])
 
-  // Companion chatter while exploring.
+  // Ordinary hints are available by asking Fude. Teach travel once, after
+  // story scenes, map banners and menus have actually left the screen.
   useEffect(() => {
-    const id = setInterval(() => {
-      if (modal.current || busy.current || !Wd.current) return
-      showToast(fudeHint(getState(), Wd.current.map, hintN.current++))
-    }, 75000)
-    return () => clearInterval(id)
-  }, [showToast])
+    const update = () => setVisible(!document.hidden)
+    document.addEventListener('visibilitychange', update)
+    return () => document.removeEventListener('visibilitychange', update)
+  }, [])
+
+  const canShowHint = visible && !isModal && !banner && !map.spec.interior
+  const needsTravelHint = canShowHint && !toast && !travelTaught(p) && travelReady(p)
+  useEffect(() => {
+    if (!needsTravelHint) return
+    const id = setTimeout(() => {
+      if (modal.current || document.hidden || travelTaught(getState())) return
+      setToast({
+        line: { jp: '「たび」と となえると、ちずが ひらくよ。', en: 'Cast たび (journey) to travel. You can also use Menu → World map.' },
+        key: Date.now(),
+        travel: true,
+      })
+    }, 850)
+    return () => clearTimeout(id)
+  }, [needsTravelHint, mapId])
 
   useEffect(() => {
-    if (!toast) return
+    if (!toast?.travel || !canShowHint) return
+    const id = setTimeout(() => setFlag(TRAVEL_HINT), 1500)
+    return () => clearTimeout(id)
+  }, [toast, canShowHint])
+
+  useEffect(() => {
+    if (!toast || !visible || isModal || (toast.travel && !canShowHint)) return
     const id = setTimeout(() => setToast(null), 6500)
     return () => clearTimeout(id)
-  }, [toast])
+  }, [toast, visible, isModal, canShowHint])
 
   useEffect(() => {
     if (!banner) return
@@ -949,8 +971,11 @@ export default function Overworld() {
         </div>
       )}
 
-      {toast && !isModal && (
-        <button type="button" className="ow-toast" key={toast.key} onClick={() => setToast(null)}>
+      {toast && !isModal && (!toast.travel || canShowHint) && (
+        <button type="button" className="ow-toast" key={toast.key} onClick={() => {
+          if (toast.travel) setFlag(TRAVEL_HINT)
+          setToast(null)
+        }}>
           <span className="ow-toast-face">
             <Sprite id="fude" scale={2} animate />
           </span>
@@ -993,14 +1018,17 @@ export default function Overworld() {
           <Cutscene
             key={scene.id}
             id={scene.id}
+            onLater={scene.canDefer ? () => {
+              const later = scenes.filter((item) => item.canDefer)
+              setState((s) => deferScenes(s, later.map((item) => item.id)))
+              setScenes((q) => q.filter((item) => !item.canDefer))
+              playMusic(map.spec.music)
+            } : undefined}
             onDone={() => {
-              markScene(scene.id)
-              // finishing one memory (or the ending) can open the next page
-              const next = owedMemories(getState()).filter((id) => hasScene(id))
-              setScenes((q) => {
-                const rest = q.slice(1)
-                return [...rest, ...next.filter((id) => !rest.some((x) => x.id === id)).map((id) => ({ id }))]
-              })
+              // Cutscene marks this scene read. More pages remain in Memories
+              // until the next visit to the world, so the queue stays finite.
+              setScenes((q) => q.slice(1))
+              if (!scene.then && scenes.length === 1) playMusic(map.spec.music)
               scene.then?.()
             }}
           />

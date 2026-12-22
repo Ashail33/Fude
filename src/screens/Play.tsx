@@ -1,4 +1,4 @@
-import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { FitScreen } from '../components/FitScreen'
 import { StatBar } from '../components/Journal'
@@ -188,9 +188,17 @@ function Results({
   const passed = outcome.stars > 0
   const objective = nextObjective(p, activity.region || undefined)
   const nextAct = objective.kind === 'trial' ? objective.activity : undefined
+  const reviewedIds = new Set(result.reviews.map((r) => r.itemId))
+  const placedThisRun = newlyPlaced.filter((id) => reviewedIds.has(id))
   const correct = result.reviews.filter((r) => r.correct).length
   const isBoss = activity.stage === 'boss' || activity.game.startsWith('boss')
   const { xp: gained, questXp } = outcome
+  const actionBar = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    // Autofocus normally scrolls the results past the victory heading on small phones.
+    window.scrollTo(0, 0)
+    actionBar.current?.querySelector<HTMLButtonElement>('.btn-primary')?.focus({ preventScroll: true })
+  }, [])
   const starsDone = 300 + outcome.stars * STAR_GAP_MS
 
   // XP bar for the current level: fills from where this run started.
@@ -295,14 +303,14 @@ function Results({
           </div>
         )}
         {questXp > 0 && <div className="unlock pop">⏳ Quest complete! +{questXp} XP</div>}
-        {newlyPlaced.length > 0 && <PlacedNote ids={newlyPlaced} />}
+
         {outcome.unlockedRegion && (
           <div className="unlock glow-text pop">
             🗺️ <T en="New region unlocked:" jp="あたらしいちいき：" /> {REGION_BY_ID.get(outcome.unlockedRegion)?.name} <span lang="ja">{REGION_BY_ID.get(outcome.unlockedRegion)?.jp}</span>
           </div>
         )}
         {outcome.unlockedActivities
-          .filter((a) => a.region !== outcome.unlockedRegion)
+          .filter((a) => a.region !== outcome.unlockedRegion && a.id !== nextAct?.id)
           .map((a) => (
             <div key={a.id} className="unlock pop">
               🔓 {a.title}
@@ -319,7 +327,7 @@ function Results({
           </div>
         ))}
       </div>
-      <div className="row results-actions">
+      <div ref={actionBar} className="row results-actions">
         <button type="button" className="btn" onClick={onBack}>
           <T en="Back to world" jp="せかいへ" />
         </button>
@@ -329,19 +337,25 @@ function Results({
           </button>
         )}
         {!passed ? (
-          <button type="button" className="btn btn-primary" onClick={onRetry} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={onRetry}>
             <T en="Try again" jp="もういちど" />
           </button>
         ) : outcome.unlockedRegion ? (
-          <button type="button" className="btn btn-primary" onClick={() => nav(`/region/${outcome.unlockedRegion}`)} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={() => nav(`/region/${outcome.unlockedRegion}`)}>
             <T en="Journey onward" jp="すすむ" />
           </button>
         ) : nextAct && nextAct.id !== activity.id ? (
-          <button type="button" className="btn btn-primary" onClick={() => nav(`/play/${nextAct.id}`)} autoFocus>
-            <T en="Next:" jp="つぎ：" /> {nextAct.title}
+          <button type="button" className="btn btn-primary" onClick={() => nav(`/play/${nextAct.id}`)}>
+            <T en="Next" jp="つぎ" /> → {nextAct.title}
           </button>
         ) : null}
       </div>
+      {placedThisRun.length > 0 && (
+        <details className="results-palace">
+          <summary><T en="View new memories" jp="あたらしい きおく" /> · {placedThisRun.length}</summary>
+          <PlacedNote ids={placedThisRun} />
+        </details>
+      )}
     </div>
   )
 }
@@ -381,8 +395,8 @@ function PlacedNote({ ids }: { ids: string[] }) {
   }
   const rows = [...byPlace].slice(0, 4)
   return (
-    <div className="unlock pop">
-      🏯 <T en="Placed in your Memory Palace:" jp="きおくの やかたに しまった：" />
+    <div className="small">
+      🏯 <T en="Placed in your Memory Palace" jp="きおくの やかたに しまった：" />
       {rows.map(([lid, fronts]) => {
         const l = names.get(lid)!
         return (

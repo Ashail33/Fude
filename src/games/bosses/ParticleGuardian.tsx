@@ -36,6 +36,7 @@ export default function ParticleGuardian({ activity, onFinish, onExit }: GamePro
   const [crit, setCrit] = useState<boolean | null>(null)
 
   const battle = useBossBattle({
+    activityId: activity.id,
     maxHp: 12,
     hearts: 5,
     phaseAt: [6],

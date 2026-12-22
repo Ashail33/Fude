@@ -46,6 +46,7 @@ export default function RadicalGolem({ activity, onFinish, onExit }: GameProps<'
   const [reveal, setReveal] = useState<{ picked: string | null; ok: boolean } | null>(null)
 
   const battle = useBossBattle({
+    activityId: activity.id,
     maxHp: 12,
     hearts: 5,
     phaseAt: [8, 4],

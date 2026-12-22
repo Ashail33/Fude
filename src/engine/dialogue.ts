@@ -215,6 +215,13 @@ export function takeHint(st: DialogueState): DialogueState {
   return { ...st, hintsUsed: st.hintsUsed + 1 }
 }
 
+/** The village shop teaches a conversation. Completing every step with a heart
+ * left earns a clear. Accuracy still determines extra stars and XP. */
+export function dialoguePassed(sc: Scenario, st: DialogueState): boolean {
+  const { score, maxScore } = scoreOf(st)
+  return st.outcome === 'win' && (sc.id === 'village-shop' ? st.hearts > 0 : score / maxScore >= 0.6)
+}
+
 /** Accuracy score: hints count as half a missed answer each. */
 export function scoreOf(st: DialogueState): { score: number; maxScore: number } {
   return { score: st.correct * 2, maxScore: Math.max(1, st.answered * 2 + st.hintsUsed) }

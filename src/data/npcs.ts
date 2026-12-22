@@ -214,7 +214,7 @@ const VILLAGE_SHOP: Scenario = {
   intro: [
     'Mina sells elemental spells — but only to those who ask in Japanese.',
     'Get the 🔥 火, 💧 水 and 🌳 木 spells. Ask with 〜をください (please give me ~).',
-    'Pick your reply with a tap or the keys 1–4. Wrong words cost a ❤️.',
+    'Tap a reply or press 1–4. Each mistake costs a heart. Thank Mina with a heart left to pass.',
   ],
   nodes: nodes([
     {

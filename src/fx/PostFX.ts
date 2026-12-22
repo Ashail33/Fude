@@ -9,7 +9,7 @@
  */
 import { GRADES, type Grade } from './grades'
 import { MAX_LIGHTS, packLights, type Light } from './lights'
-import { fxQuality, onFxQuality, QualityGovernor, startLevel, type FxLevel } from './quality'
+import { fxChosen, fxQuality, onFxQuality, QualityGovernor, startLevel, type FxLevel } from './quality'
 import { BLUR, BRIGHT, COMPOSITE, LIGHT, VERT } from './shaders'
 
 type GL = WebGLRenderingContext | WebGL2RenderingContext
@@ -206,7 +206,7 @@ export class PostFX {
   }
 
   private initGL(): boolean {
-    const opts: WebGLContextAttributes = { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'default' }
+    const opts: WebGLContextAttributes = { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'default', failIfMajorPerformanceCaveat: !fxChosen() && !/[?&]fxlock\b/.test(location.search) }
     let gl: GL | null = null
     try {
       gl = this.canvas.getContext('webgl2', opts) as WebGL2RenderingContext | null

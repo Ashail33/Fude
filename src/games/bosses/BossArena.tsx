@@ -101,7 +101,18 @@ export function BossArena({
             <div className="ba-sprite">{art}</div>
           </div>
           <p className="muted center">
-            {b.maxHearts} ❤ · <T en={`${b.phases} phases`} jp={`${b.phases}つのけいたい`} />
+            {b.maxHearts} ❤ · {b.phase > 0 ? (
+              <T en={`Resume at phase ${b.phase + 1} of ${b.phases}`} jp={`フェーズ${b.phase + 1}から さいかい`} />
+            ) : (
+              <T en={`${b.phases} phases`} jp={`${b.phases}つのけいたい`} />
+            )}
+            {b.checkpoints && (
+              <small className="ba-checkpoint">
+                {b.phase > 0
+                  ? <T en="Finish here for one star. Replay later for more." jp="クリアで星１つ。もういちど最初からあそぶと、星をふやせるよ。" />
+                  : <T en="Each completed phase is saved." jp="フェーズごとに きろくするよ。" />}
+              </small>
+            )}
           </p>
         </Intro>
       </GameFrame>
@@ -165,7 +176,9 @@ export function BossArena({
           {b.status === 'phase' && (
             <div className="ba-banner" role="status">
               <span className="ba-banner-small">
-                <T en="The boss transforms!" jp="ボスが へんしんした！" />
+                {b.checkpoints
+                  ? <T en={`Phase ${b.phase + 1} saved`} jp={`フェーズ${b.phase + 1}をきろくした！`} />
+                  : <T en="The boss transforms!" jp="ボスが へんしんした！" />}
               </span>
               <span lang="ja" className="ba-banner-jp">
                 {nextPhase.jp}
@@ -186,7 +199,9 @@ export function BossArena({
               <span lang="ja" className="ba-end-jp">
                 まけた…
               </span>
-              <span className="ba-end-en">You fell. Train and return stronger.</span>
+              <span className="ba-end-en">
+                {b.checkpoints && b.phase > 0 ? `Next time, start at phase ${b.phase + 1}.` : 'Try again when you’re ready.'}
+              </span>
             </div>
           )}
         </div>

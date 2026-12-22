@@ -251,7 +251,7 @@ export default function ArcanaDrawing({ activity, params, onFinish, onExit }: Ga
     setCurrent(null)
     if (e.type === 'pointercancel') return
     // A quick flick on a phone can finish between pointermove events.
-    if (village) d.pts.push(toBoxPt(e))
+    d.pts.push(toBoxPt(e))
     submitStroke(d.pts)
   }
 

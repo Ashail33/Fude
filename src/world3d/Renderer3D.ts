@@ -52,7 +52,8 @@ const REDUCED = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduce
 export function canRender3D(): boolean {
   try {
     const c = document.createElement('canvas')
-    return !!c.getContext('webgl2')
+    // Avoid loading the 3D world on a software renderer unless explicitly requested.
+    return !!c.getContext('webgl2', { failIfMajorPerformanceCaveat: !fxChosen() })
   } catch {
     return false
   }

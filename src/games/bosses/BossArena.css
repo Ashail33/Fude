@@ -17,6 +17,12 @@
   align-items: center;
 }
 
+.ba-checkpoint {
+  display: block;
+  margin-top: 4px;
+  color: var(--gold, #f7c948);
+}
+
 /* Header: name + HP */
 .ba-top {
   display: flex;

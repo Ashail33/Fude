@@ -30,6 +30,7 @@ export default function Boss({ activity, onFinish, onExit }: GameProps<'boss-umi
   const [q, setQ] = useState<UmiQ | null>(null)
   const [reveal, setReveal] = useState<{ picked: string | null; ok: boolean } | null>(null)
   const battle = useBossBattle({
+    activityId: activity.id,
     maxHp: 12,
     hearts: 5,
     phaseAt: [8, 4],
