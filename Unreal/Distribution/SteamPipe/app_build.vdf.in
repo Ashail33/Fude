@@ -1,0 +1,12 @@
+"AppBuild"
+{
+    "AppID" "@APP_ID@"
+    "Desc" "Fude Win64 Shipping preview"
+    "Preview" "1"
+    "ContentRoot" "..\Windows"
+    "BuildOutput" ".\Cache"
+    "Depots"
+    {
+        "@DEPOT_ID@" "depot_build.vdf"
+    }
+}

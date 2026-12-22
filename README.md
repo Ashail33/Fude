@@ -6,6 +6,10 @@ A Japanese-learning fantasy RPG for the web. Words are magic: learn them, and yo
 
 The player travels through five elemental regions, from **English → mixed → mostly Japanese → fully Japanese**. Each region follows **Learn → Practice → Challenge → Boss → Mastery**, so progress can't be brute-forced.
 
+## Unreal Engine prototype
+
+[Open the native Unreal 5.6 project guide](Unreal/README.md) for the 12-region vocabulary campaign, portable C++ tests and Windows packaging instructions. The original browser and Android games below remain available.
+
 ## Play it
 
 ```bash

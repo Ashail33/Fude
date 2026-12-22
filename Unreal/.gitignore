@@ -1,0 +1,11 @@
+**/Binaries/
+**/DerivedDataCache/
+**/Intermediate/
+**/Saved/
+Distribution/out/
+*.sln
+*.xcodeproj/
+*.xcworkspace/
+.vs/
+.vscode/
+**/__pycache__/

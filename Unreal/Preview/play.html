@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fude · C++ playtest</title>
+<style>
+  :root { background: #080d1a; color: #fff6df; font: 18px system-ui, sans-serif }
+  body { margin: 0 }
+  main { display: grid; place-items: center; height: 100vh; height: 100dvh; overflow: hidden }
+  canvas { width: min(100vw, 177.77778vh); width: min(100vw, 177.77778dvh); height: auto;
+           touch-action: none; user-select: none }
+  section { position: fixed; inset: 0; display: grid; place-content: center;
+            text-align: center; background: #080d1aef }
+  button { font: inherit; color: #171828; background: #ffd782; border: 0; border-radius: .4em;
+           padding: .6em 1.4em; cursor: pointer }
+  [hidden] { display: none }
+</style>
+</head>
+<body>
+<main>
+  <canvas width="1280" height="720" aria-label="Fude. Use arrows or WASD to move, Enter to interact, L for lessons, 1 to 4 to answer and Escape to go back."></canvas>
+  <section role="status"><p>Loading Fude…</p><button hidden>Return to title</button></section>
+</main>
+<script>
+'use strict'
+/*FONT_LICENSE*/
+const pack = null /*BUNDLE*/
+const canvas = document.querySelector('canvas')
+const ctx = canvas.getContext('2d', { alpha: false })
+const overlay = document.querySelector('section')
+const message = document.querySelector('p')
+const restart = document.querySelector('button')
+const saveKey = 'fude.cpp.preview.v1'
+const bytes = text => Uint8Array.from(atob(text), ch => ch.charCodeAt(0))
+const css = rgb => '#' + rgb.toString(16).padStart(6, '0')
+const keys = {
+  Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Numpad1: 1, Numpad2: 2, Numpad3: 3, Numpad4: 4,
+  Enter: 10, NumpadEnter: 10, Space: 10, KeyE: 10, Escape: 11, Backspace: 11, KeyL: 12, KeyF: 13,
+  ArrowLeft: 14, KeyA: 14, ArrowRight: 15, KeyD: 15, ArrowUp: 16, KeyW: 16, ArrowDown: 17, KeyS: 17
+}
+const held = new Set()
+let audio
+// Match the native cues in FudeChime.cpp.
+const tones = [[], [523], [659, 988], [330, 247], [523, 659, 784, 1047], [196, 294, 392]]
+
+function enableAudio() {
+  if (!window.AudioContext) return
+  try {
+    audio ??= new AudioContext()
+    if (audio.state === 'suspended') audio.resume().catch(() => {})
+  } catch {
+    // Audio can be blocked in an embedded preview. Input must still work.
+  }
+}
+
+function sound(code) {
+  if (!audio || !tones[code]) return
+  const length = code === 1 ? 0.05 : 0.1
+  tones[code].forEach((frequency, index) => {
+    const wave = audio.createOscillator()
+    const envelope = audio.createGain()
+    const start = audio.currentTime + index * length
+    wave.type = 'sine'
+    wave.frequency.value = frequency
+    envelope.gain.setValueAtTime(0, start)
+    envelope.gain.linearRampToValueAtTime(4400 / 32768, start + 80 / 24000)
+    envelope.gain.linearRampToValueAtTime(0, start + length)
+    wave.connect(envelope).connect(audio.destination)
+    wave.start(start)
+    wave.stop(start + length)
+  })
+}
+
+async function start() {
+  if (!pack) throw Error('Use build.py to generate the standalone playtest.')
+  const images = await Promise.all(pack.images.map(async data => {
+    const img = new Image()
+    img.src = 'data:image/png;base64,' + data
+    await img.decode()
+    return img
+  }))
+
+  // Cache tinted strips, not full copies of the 2048px-wide font for every colour.
+  const strips = new Map()
+  function tinted(id, sy, sh, rgb) {
+    const key = [id, sy, sh, rgb].join(',')
+    if (strips.has(key)) return strips.get(key)
+    const source = images[id]
+    const strip = document.createElement('canvas')
+    strip.width = source.width
+    strip.height = sh
+    const paint = strip.getContext('2d')
+    paint.drawImage(source, 0, sy, source.width, sh, 0, 0, source.width, sh)
+    paint.globalCompositeOperation = id === 0 ? 'source-in' : 'multiply'
+    paint.fillStyle = css(rgb)
+    paint.fillRect(0, 0, strip.width, sh)
+    if (id !== 0) {
+      paint.globalCompositeOperation = 'destination-in'
+      paint.drawImage(source, 0, sy, source.width, sh, 0, 0, source.width, sh)
+    }
+    if (strips.size >= 48) strips.delete(strips.keys().next().value)
+    strips.set(key, strip)
+    return strip
+  }
+  const renderer = {
+    box(x, y, w, h, rgb, opacity) {
+      ctx.globalAlpha = opacity
+      ctx.fillStyle = css(rgb)
+      ctx.fillRect(x, y, w, h)
+    },
+    image(id, x, y, w, h, sx, sy, sw, sh, rgb, opacity) {
+      ctx.globalAlpha = opacity
+      ctx.imageSmoothingEnabled = id === 0
+      const plain = rgb === 0xffffff
+      const source = plain ? images[id] : tinted(id, sy, sh, rgb)
+      ctx.drawImage(source, sx, plain ? sy : 0, sw, sh, x, y, w, h)
+    }
+  }
+
+  // This reactor has no filesystem or console. Return WASI's bad-file-descriptor
+  // error if the C++ standard library attempts to write diagnostics.
+  const wasi = {
+    environ_sizes_get(count, size) {
+      const view = new DataView(game.memory.buffer)
+      view.setUint32(count, 0, true)
+      view.setUint32(size, 0, true)
+      return 0
+    },
+    environ_get: () => 0,
+    fd_prestat_get: () => 8, fd_prestat_dir_name: () => 8,
+    fd_close: () => 8, fd_seek: () => 8, fd_write: () => 8,
+    proc_exit: code => { throw Error('Game exited with code ' + code) }
+  }
+  const { instance } = await WebAssembly.instantiate(bytes(pack.wasm), {
+    canvas: renderer,
+    wasi_snapshot_preview1: wasi
+  })
+  const game = instance.exports
+  game._initialize()
+  function input(data) {
+    const address = game.input(data.length)
+    new Uint8Array(game.memory.buffer, address, data.length).set(data)
+  }
+  input(bytes(pack.book))
+  if (!game.load()) throw Error('The game could not read the lesson book.')
+  try {
+    const previous = localStorage.getItem(saveKey)
+    if (previous) {
+      input(new TextEncoder().encode(previous))
+      if (!game.restore()) game.saved(false)
+    }
+  } catch {
+    game.saved(false)
+  }
+  function save() {
+    const address = game.save()
+    const data = new Uint8Array(game.memory.buffer, address, game.length())
+    try {
+      localStorage.setItem(saveKey, new TextDecoder().decode(data))
+      game.saved(true)
+    } catch {
+      game.saved(false)
+    }
+  }
+  function handleEvents() {
+    const mask = game.events()
+    if (mask & 1) save()
+    if (mask & 4) {
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+      else document.querySelector('main').requestFullscreen?.().catch(() => {})
+    }
+    if (mask & 2) {
+      held.clear()
+      overlay.hidden = false
+      message.textContent = 'Playtest ended'
+      restart.hidden = false
+      restart.focus()
+    }
+    if (mask >> 3) sound(mask >> 3)
+  }
+
+  restart.onclick = () => location.reload()
+  overlay.hidden = true
+  window.addEventListener('keydown', event => {
+    const code = keys[event.code]
+    if (!overlay.hidden || !code || event.ctrlKey || event.metaKey || event.altKey) return
+    event.preventDefault()
+    if (event.repeat) return
+    enableAudio()
+    held.add(event.code)
+    game.key(code)
+    paint(0)
+  })
+  window.addEventListener('keyup', event => {
+    if (held.delete(event.code) && overlay.hidden) paint(0)
+  })
+  window.addEventListener('blur', () => {
+    held.clear()
+    if (overlay.hidden) paint(0)
+  })
+  canvas.addEventListener('pointerdown', event => {
+    if (!overlay.hidden || event.button !== 0 || !event.isPrimary) return
+    enableAudio()
+    const bounds = canvas.getBoundingClientRect()
+    game.click((event.clientX - bounds.left) * canvas.width / bounds.width,
+               (event.clientY - bounds.top) * canvas.height / bounds.height)
+    paint(0)
+  })
+  const down = (arrow, letter) => Number(held.has(arrow) || held.has(letter))
+  // Rendering also builds the C++ button list. Do this between rapid inputs
+  // so even two clicks in the same animation frame use the correct controls.
+  function paint(delta) {
+    const dx = down('ArrowRight', 'KeyD') - down('ArrowLeft', 'KeyA')
+    const dy = down('ArrowDown', 'KeyS') - down('ArrowUp', 'KeyW')
+    game.frame(delta, dx, dy)
+    handleEvents()
+  }
+  let previous = performance.now()
+  function draw(now) {
+    paint(Math.max(0, Math.min(0.05, (now - previous) / 1000)))
+    previous = now
+    if (overlay.hidden) requestAnimationFrame(draw)
+  }
+  draw(previous)
+}
+
+start().catch(error => {
+  overlay.hidden = false
+  message.textContent = 'Fude could not start. ' + error.message
+  console.error(error)
+})
+</script>
+</body>
+</html>
