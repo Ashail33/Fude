@@ -206,7 +206,16 @@ export function defenseRecheck(missed: readonly Word[], pool: readonly Word[], d
   return shuffle(missed).map((word) => ({ word, choices: buildChoices(word, pool, mode) }))
 }
 
-/** In the village, losing the last heart means a clear is no longer possible. */
+/** On the first village clear, hear every word, then retry each miss at most once.
+ * Passing early in the second round caps a recovered score at the target. */
+export function listeningStep(guided: boolean, answered: number, rounds: number, correct: number, hearts: number, pending: number) {
+  if (!guided && hearts <= 0) return 'lost'
+  if (answered < rounds) return 'next'
+  if (correct >= Math.ceil(rounds * 0.6)) return 'won'
+  return guided && pending > 0 ? 'retry' : 'lost'
+}
+
+/** Normal play and village replays stop when the last heart is lost. */
 export function listeningHearts(region: number, rounds: number) {
   return region === 1 ? rounds - Math.ceil(rounds * 0.6) + 1 : 3
 }

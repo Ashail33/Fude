@@ -13,6 +13,7 @@ import {
   findTarget,
   likelyIntended,
   listeningChoices,
+  listeningStep,
   matchesReading,
   maxBlocks,
   nextWord,
@@ -194,5 +195,20 @@ describe('speed casting', () => {
     expect(directionFor('mixed', () => 0.1)).toBe('jp-en')
     expect(directionFor('mixed', () => 0.9)).toBe('en-jp')
     expect(directionFor('en-jp', () => 0.1)).toBe('en-jp')
+  })
+})
+
+describe('Village Whispers', () => {
+  it('finishes the first set, then revisits only as many misses as needed', () => {
+    expect(listeningStep(true, 9, 10, 4, 0, 5)).toBe('next')
+    expect(listeningStep(true, 10, 10, 4, 0, 6)).toBe('retry')
+    expect(listeningStep(true, 11, 10, 5, 0, 5)).toBe('retry')
+    expect(listeningStep(true, 12, 10, 6, 0, 4)).toBe('won')
+    expect(listeningStep(true, 16, 10, 5, 0, 0)).toBe('lost')
+  })
+  it('preserves ordinary heart limits and full marks on a clean run', () => {
+    expect(listeningStep(false, 5, 10, 0, 0, 5)).toBe('lost')
+    expect(listeningStep(false, 10, 10, 6, 1, 0)).toBe('won')
+    expect(listeningStep(true, 10, 10, 10, 5, 0)).toBe('won')
   })
 })

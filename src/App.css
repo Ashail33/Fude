@@ -1755,7 +1755,7 @@ a.act:hover {
 }
 
 @media (max-width: 560px) {
-  .results.card { padding: 25px 12px 8px; margin: 30px auto 12px; }
+  .results.card { padding: 35px 12px 8px; margin: 30px auto 12px; }
   .results-emoji { display: none; }
   .results h1 { font-size: 1.4rem; }
   .results > p { margin: 5px 0; font-size: 0.9rem; }

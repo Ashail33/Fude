@@ -365,7 +365,7 @@ function RetryTip({ activity, result }: { activity: Activity; result: GameResult
     'r1-shop': ['Ask for each spell with をください, then thank Mina.', '「をください」で たのんで、おれいを いおう。'],
     'r1-spot': ['Compare the strokes before you tap. A wrong tap costs three seconds.', 'せんを よく みてね。まちがえると ３びょう へるよ。'],
     'r1-listen': ['Listen again or check the kana before choosing. There’s no timer.', 'もういちど きくか、かなを みよう。じかんは あるよ。'],
-    'r1-boss': ['Read the four warm-up kana aloud before the timed round.', 'はじめの ４もじを こえに だして よもう。'],
+    'r1-boss': ['Say each kana aloud before you choose. Completed phases stay saved.', 'こえに だしてから えらぼう。クリアした だんかいは のこるよ。'],
   }
   const tip = tips[activity.id]
   if (tip) return <p className="results-tip"><T en={tip[0]} jp={tip[1]} /></p>
