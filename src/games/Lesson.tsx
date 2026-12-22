@@ -105,7 +105,7 @@ export default function Lesson({ activity, params, onFinish, onExit }: GameProps
           jp={activity.jp}
           onStart={() => setStarted(true)}
           lines={village ? [
-            `Meet ${words.length} words, five at a time. Take as long as you like.`,
+            words.length === CHUNK ? 'Listen to five words, then match them to their meanings. There’s no timer.' : `Learn ${words.length} words in groups of five. Take as long as you like.`,
             `Recall ${target} to pass. If you need another try, we’ll revisit just the words you missed.`,
           ] : [
             `You will meet ${words.length} new words of power, ${CHUNK} at a time.`,
@@ -117,7 +117,7 @@ export default function Lesson({ activity, params, onFinish, onExit }: GameProps
             <Portrait id={regionRank(activity.region) <= 2 ? 'elder' : 'fude'} scale={4} ground={regionRank(activity.region) <= 2 ? 'grass' : 'tatami'} />
             <p className="lesson-teacher-say">
               {activity.id === 'r1-first-spell' && !p.progress[activity.id]?.stars && p.xp < xpForLevel(2)
-                ? <T en="Finish this lesson to reach level 2!" jp="クリアすると レベル２に なるよ！" />
+                ? <T en="Clear this lesson to reach level 2!" jp="クリアすると レベル２に なるよ！" />
                 : <T en="Here are today's words of power." jp="きょうの ことばは これだよ。" />}
             </p>
           </div>
@@ -134,7 +134,7 @@ export default function Lesson({ activity, params, onFinish, onExit }: GameProps
 
   return (
     <GameFrame title={activity.title} jp={activity.jp} onExit={onExit} right={<span className="chip">✦ {score}/{words.length}</span>}>
-      {retry && <p className="lesson-retry" role="status">
+      {retry && score < target && <p className="lesson-retry" role="status">
         <T en={`Second chance · Recall ${target - score} more to pass`} jp={`もういちど・あと${target - score}もんで クリア！`} />
       </p>}
       <Progress value={i} max={round.length} />
@@ -180,7 +180,7 @@ export default function Lesson({ activity, params, onFinish, onExit }: GameProps
                 </div>
               )}
             </div>
-            <div className="choices">
+            <div className={step.options.length === 3 ? 'choices lesson-trio' : 'choices'}>
               {step.options.map((w, n) => {
                 const state = picked ? (w.id === step.word.id ? 'correct' : w.id === picked ? 'wrong' : '') : ''
                 return (

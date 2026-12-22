@@ -17,8 +17,8 @@ Start a new game with **Grow with me**. In the first village, choose **Your Firs
 | --- | ---: | ---: |
 | 2 | 120 | 50 |
 | 3 | 300 | 175 |
-| 4 | 540 | 400 |
-| 5 | 840 | 750 |
+| 4 | 540 | 450 |
+| 5 | 840 | 800 |
 | 6 | 1,200 | 1,200 |
 
 From level 6 onward the original curve applies. The automatic language setting still waits for kana knowledge. XP alone cannot clear a trial.

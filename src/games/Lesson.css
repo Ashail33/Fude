@@ -141,3 +141,15 @@
   border-top: 1px solid var(--line);
   padding-top: 12px;
 }
+
+/* Keep all three answers equally easy to find on a narrow phone. */
+@media (max-width: 520px) {
+  .lesson-trio {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .lesson-trio .choice {
+    padding-block: 7px;
+  }
+}

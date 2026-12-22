@@ -42,7 +42,7 @@ export const EFFECTS: SpellEffect[] = [
 
 // A first clear at 3/5 earns 51 XP. Grow the gaps until the original
 // curve takes over at level 6 (1,200 XP), where auto immersion can begin.
-const EARLY_XP = [0, 50, 175, 400, 750]
+const EARLY_XP = [0, 50, 175, 450, 800]
 export function xpForLevel(level: number): number {
   return EARLY_XP[level - 1] ?? Math.round(30 * (level - 1) * (level + 2))
 }
