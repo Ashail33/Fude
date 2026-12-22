@@ -129,7 +129,7 @@ void AFudeHUD::BeginPlay()
     if (!FFileHelper::LoadFileToArray(Book, *FPaths::Combine(Root, TEXT("Book.tsv"))) || Book.IsEmpty() ||
         !Game.Load(std::string(reinterpret_cast<const char*>(Book.GetData()), Book.Num())))
     {
-        LoadError = TEXT("Fude could not read Content/Data/Book.tsv. Please verify the game files.");
+        LoadError = TEXT("Kotoba no Mahō could not read Content/Data/Book.tsv. Please verify the game files.");
         return;
     }
 
@@ -140,7 +140,7 @@ void AFudeHUD::BeginPlay()
         UTexture2D* Texture = FImageUtils::ImportFileAsTexture2D(FPaths::Combine(Root, Name));
         if (!Texture || Texture->GetSizeX() <= 0 || Texture->GetSizeY() <= 0)
         {
-            LoadError = FString::Printf(TEXT("Fude could not load %s. Please verify the game files."), *Name);
+            LoadError = FString::Printf(TEXT("Kotoba no Mahō could not load %s. Please verify the game files."), *Name);
             return;
         }
         Textures.Add(Texture);

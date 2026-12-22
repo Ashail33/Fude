@@ -1,4 +1,4 @@
-# Fude for Windows and a local SteamPipe preview
+# Kotoba no Mahō for Windows and a local SteamPipe preview
 
 The [Unreal 5.6 project](../Fude/Fude.uproject) builds a **Win64 Shipping** game. These tools run locally. They never start SteamCMD, request credentials, upload a depot or set a branch live.
 

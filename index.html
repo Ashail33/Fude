@@ -7,10 +7,22 @@
     <meta name="theme-color" content="#0f1024" />
     <meta name="description" content="Kotoba no Mahō – a Japanese-learning fantasy RPG where words are magic." />
     <link rel="manifest" href="./manifest.webmanifest" />
+    <style>
+      .game-boot { background:#070a1f; color:#fff6e2; font:1rem/1.5 system-ui,sans-serif; text-align:center; display:grid; justify-items:center; align-content:center; position:fixed; inset:0; padding:1rem; }
+      .game-boot strong { color:#ffe79a; font-size:2rem; }
+      .game-boot small { max-width:22rem; animation:boot-help 0s 8s both; }
+      @keyframes boot-help { from {visibility:hidden} to {visibility:visible} }
+    </style>
     <title>言葉の魔法 · Kotoba no Mahō</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="game-boot" role="status">
+        <strong lang="ja">言葉の魔法</strong>
+        <p>Opening Kotoba no Mahō…</p>
+        <small>If the game stays here, open this link in Chrome with JavaScript enabled.</small>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -9,6 +9,7 @@ export type FxQuality = 'high' | 'low' | 'classic' | 'off'
 export type FxLevel = 0 | 1 | 2 | 3
 
 const KEY = 'fude.fx'
+let sessionChoice: FxQuality | undefined
 const listeners = new Set<(q: FxQuality) => void>()
 
 function parse(v: unknown): FxQuality {
@@ -17,6 +18,7 @@ function parse(v: unknown): FxQuality {
 
 /** The saved preference (defaults to 'high'; never throws). */
 export function fxQuality(): FxQuality {
+  if (sessionChoice) return sessionChoice
   try {
     return parse(typeof localStorage === 'undefined' ? null : localStorage.getItem(KEY))
   } catch {
@@ -26,6 +28,7 @@ export function fxQuality(): FxQuality {
 
 /** Whether the player picked a quality themselves (otherwise it's the default). */
 export function fxChosen(): boolean {
+  if (sessionChoice) return true
   try {
     return typeof localStorage !== 'undefined' && localStorage.getItem(KEY) !== null
   } catch {
@@ -43,6 +46,7 @@ export function touchDevice(): boolean {
 /** Save the preference and apply it live to any running overworld. */
 export function setFxQuality(q: FxQuality) {
   const v = parse(q)
+  sessionChoice = v
   try {
     localStorage.setItem(KEY, v)
   } catch {
@@ -113,4 +117,24 @@ export class QualityGovernor {
     this.n = 0
     this.skip = this.opts.warmup
   }
+}
+
+/** Probe the renderer without importing Three.js on the title screen.
+ * Only explicit 3D requests may opt into a software renderer. */
+export function canRender3D(explicit = fxChosen()): boolean {
+  try {
+    const canvas = document.createElement('canvas')
+    const gl = canvas.getContext('webgl2', { failIfMajorPerformanceCaveat: !explicit })
+    if (!gl) return false
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Respect an existing 3D choice and default to Lite on phones. */
+export function explorationQuality(current: FxQuality, chosen: boolean, mobile: boolean): 'low' | 'high' {
+  if (chosen && (current === 'low' || current === 'high')) return current
+  return mobile ? 'low' : 'high'
 }

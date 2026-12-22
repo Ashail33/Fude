@@ -26,7 +26,7 @@ function preview(args) {
   }
   const root = resolve(folder)
   if (basename(root) !== 'Windows' || !lstatSync(root).isDirectory()) {
-    throw new Error('Choose the Windows folder inside a Fude archive.')
+    throw new Error('Choose the Windows folder inside a Kotoba no Mahō archive.')
   }
 
   const appTemplate = template('app_build')

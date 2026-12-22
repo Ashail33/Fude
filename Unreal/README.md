@@ -1,6 +1,6 @@
-# Fude · The Magic of Words
+# 言葉の魔法 · Kotoba no Mahō
 
-A native Unreal Engine 5.6 C++ port of Fude's vocabulary journey. This first playable version keeps the 2D pixel art and uses the engine's HUD, keyboard and mouse input, audio and local save slots. It runs offline with the packaged data. There is no browser component in the Unreal game.
+A native Unreal Engine 5.6 C++ port of the Kotoba no Mahō vocabulary journey. Fude is the brush spirit and remains the internal project name. This first playable version keeps the 2D pixel art and uses the engine's HUD, keyboard and mouse input, audio and local save slots. It runs offline with the packaged data. There is no browser component in the Unreal game.
 
 ## Play
 
@@ -8,7 +8,7 @@ Open [Fude/Fude.uproject](Fude/Fude.uproject) with UE 5.6 and a compatible C++ t
 
 Press Play or launch Standalone Game. The project uses the engine's empty Entry map. The world appears at runtime through AFudeHUD. The editor viewport is expected to be empty before Play. Use Backspace to pause if the editor captures Escape.
 
-For a quick trial without Unreal, open the separately supplied **Fude-Playtest.html** in a desktop browser. It runs the same C++ gameplay, drawing code and art through WebAssembly, with a different host for sound, controls and storage. Save progress lives in that browser when local storage is available. The Unreal version uses Fude and FudeBackup save slots. The preview, web RPG, Android and Unreal saves are independent.
+For a quick trial without Unreal, open the separately supplied **Kotoba-no-Maho-Playtest.html** in a desktop browser. It runs the same C++ gameplay, drawing code and art through WebAssembly, with a different host for sound, controls and storage. Save progress lives in that browser when local storage is available. The Unreal version uses Fude and FudeBackup save slots. The preview, web RPG, Android and Unreal saves are independent.
 
 | Action | Controls |
 | --- | --- |
@@ -49,7 +49,7 @@ The lesson test covers both outcomes for each opening answer pattern and draft r
 To rebuild the standalone browser playtest, install [WASI SDK 25](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-25) and use Python 3.
 
 ```sh
-python3 Unreal/Preview/build.py --sdk /path/to/wasi-sdk --out Fude-Playtest.html
+python3 Unreal/Preview/build.py --sdk /path/to/wasi-sdk --out Kotoba-no-Maho-Playtest.html
 ```
 
 ### Updating the curriculum or artwork

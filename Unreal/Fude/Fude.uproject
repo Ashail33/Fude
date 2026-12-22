@@ -2,7 +2,7 @@
   "FileVersion": 3,
   "EngineAssociation": "5.6",
   "Category": "Games",
-  "Description": "Fude - The Magic of Words",
+  "Description": "Kotoba no Mahō (言葉の魔法) - The Magic of Words",
   "Modules": [
     { "Name": "Fude", "Type": "Runtime", "LoadingPhase": "Default" }
   ]

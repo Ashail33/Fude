@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Fude · C++ playtest</title>
+<title>Kotoba no Mahō (言葉の魔法) · C++ playtest</title>
 <style>
   :root { background: #080d1a; color: #fff6df; font: 18px system-ui, sans-serif }
   body { margin: 0 }
@@ -19,8 +19,8 @@
 </head>
 <body>
 <main>
-  <canvas width="1280" height="720" aria-label="Fude. Use arrows or WASD to move, Enter to interact, L for lessons, 1 to 4 to answer and Escape to go back."></canvas>
-  <section role="status"><p>Loading Fude…</p><button hidden>Return to title</button></section>
+  <canvas width="1280" height="720" aria-label="Kotoba no Mahō. Use arrows or WASD to move, Enter to interact, L for lessons, 1 to 4 to answer and Escape to go back."></canvas>
+  <section role="status"><p>Loading Kotoba no Mahō…</p><button hidden>Return to title</button></section>
 </main>
 <script>
 'use strict'
@@ -227,7 +227,7 @@ async function start() {
 
 start().catch(error => {
   overlay.hidden = false
-  message.textContent = 'Fude could not start. ' + error.message
+  message.textContent = 'Kotoba no Mahō could not start. ' + error.message
   console.error(error)
 })
 </script>

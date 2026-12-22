@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { KanaMeter } from '../components/Journal'
 import { T } from '../components/ui'
 import { getMusicVolume, setMusicVolume } from '../engine/music'
-import { fxQuality, setFxQuality, type FxQuality } from '../fx/quality'
+import { canRender3D, fxQuality, setFxQuality, type FxQuality } from '../fx/quality'
 import { canListen, canSpeak, hasJapaneseVoice, speak } from '../engine/speech'
 import { native } from '../engine/nativeSpeech'
 import { exportSave, immersionOf, importSave, resetProgress, setState, updateSettings, usePlayer, type Settings as S } from '../engine/store'
@@ -21,6 +21,7 @@ export default function Settings() {
   const [msg, setMsg] = useState('')
   const [showKey, setShowKey] = useState(false)
   const [musicVol, setMusicVol] = useState(() => getMusicVolume())
+  const [three] = useState(() => canRender3D(true))
   const [fx, setFx] = useState<FxQuality>(() => fxQuality())
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -136,7 +137,9 @@ export default function Settings() {
         <span className="win-title">
           <T en="Graphics" jp="グラフィック" />
         </span>
-        <p className="muted small">How the world is drawn. Lower it if an older phone feels slow; the game also steps down automatically.</p>
+        <p className="muted small">
+          {three ? 'Choose 3D Lite for smoother play on a phone.' : 'WebGL 2 is unavailable here. The village will open in 2D. Try Chrome for 3D.'}
+        </p>
         <div className="radio-list">
           {(
             [

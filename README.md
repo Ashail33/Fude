@@ -12,6 +12,10 @@ The player travels through five elemental regions, from **English → mixed → 
 
 ## Play it
 
+Choose **Press Start → Explore in 3D** to walk straight into the village (**Explore in 2D** when WebGL 2 is unavailable), or **Quick start** to learn five words first. Both routes keep the opening story available for later. On a return visit, use **Continue**. In Settings, Graphics offers 3D HD, 3D Lite, Classic 2D and plain pixel art. The Three.js world uses built-in models when downloadable assets are missing and falls back to 2D if WebGL 2 is unavailable. The Unreal prototype has its own 2D presentation and separate saves.
+
+For a phone, open the deployed game in a browser. The Vite build needs a static web server to load its JavaScript modules.
+
 ```bash
 npm install
 npm run dev        # http://localhost:5173

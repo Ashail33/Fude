@@ -40,7 +40,7 @@ $arguments = @(
     '-stage', '-pak', '-iostore', '-package', '-prereqs', '-nodebuginfo',
     '-archive', "-archivedirectory=$archive", '-NoP4', '-unattended', '-utf8output'
 )
-Write-Host "Packaging Fude to $archive"
+Write-Host "Packaging Kotoba no Maho to $archive"
 & $uat @arguments
 if ($LASTEXITCODE -ne 0) { throw "BuildCookRun exited with code $LASTEXITCODE." }
 

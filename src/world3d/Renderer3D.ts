@@ -48,17 +48,6 @@ const ZOOM_MAX = 1.9
 const N_LIGHTS = 8
 const REDUCED = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** Whether this browser can run the 3D view. */
-export function canRender3D(): boolean {
-  try {
-    const c = document.createElement('canvas')
-    // Avoid loading the 3D world on a software renderer unless explicitly requested.
-    return !!c.getContext('webgl2', { failIfMajorPerformanceCaveat: !fxChosen() })
-  } catch {
-    return false
-  }
-}
-
 const DIR_YAW: Record<string, number> = { down: 0, right: Math.PI / 2, up: Math.PI, left: -Math.PI / 2 }
 
 interface Card {

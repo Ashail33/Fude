@@ -152,11 +152,11 @@ void Game::Content(Surface& t)
         t.Box(545,0,4,720,Gold,1);
         t.Box(559,0,2,720,Gold,.64f);
         Actor(t,4,frame,223,46+wave,96);
-        // Keep the title menu available by touch as well as by keyboard.
-        Label(t,"言葉の魔法",271,191,39,Gold);
-        Label(t,"FUDE",271,290,130,Paper);
-        Label(t,"THE MAGIC OF WORDS",271,375,23,Jade);
+        Label(t,"言葉の魔法",271,211,74,Gold);
+        Label(t,"Kotoba no Mahō",271,300,54,Paper,0,452);
+        Label(t,"THE MAGIC OF WORDS",271,365,23,Jade);
         t.Box(194,412,154,3,Gold,1);
+        // Keep the title menu available by touch as well as by keyboard.
         const std::string go=Draft>=0?"Resume lesson":Fought==12?"Review your journey":Xp?"Continue":"Begin your first spell";
         Option(t,Continue,go,73,453,397,65);
         Option(t,Explore,Area ? "Explore the region" : "Explore the village",73,535,397,53);

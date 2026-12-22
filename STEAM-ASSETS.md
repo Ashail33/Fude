@@ -1,4 +1,4 @@
-# Fude asset checklist for Steam
+# Kotoba no Mahō asset checklist for Steam
 
 ## Native Unreal Engine 5.6 edition
 

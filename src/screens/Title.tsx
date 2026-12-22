@@ -8,6 +8,7 @@ import { PixelSprite } from '../art'
 import { preloadHd, useHdLoaded, useMediaQuery, useOptionalMedia } from '../art/hd'
 import { CommandMenu } from '../components/CommandMenu'
 import { playMusic } from '../engine/music'
+import { canRender3D, explorationQuality, fxChosen, fxQuality, setFxQuality, touchDevice } from '../fx/quality'
 import { quickStart } from '../world/storyQueue'
 import { resetProgress, setState, usePlayer } from '../engine/store'
 import { SceneBackdrop } from '../story/Backdrop'
@@ -126,6 +127,7 @@ export default function Title() {
   const hasSave = p.onboarded
   const [phase, setPhase] = useState<Phase>('press')
   const [hd, setHd] = useState(false)
+  const three = useMemo(() => phase === 'menu' && !hasSave && canRender3D(true), [phase, hasSave])
 
   // Music: try now, and again on the first gesture (autoplay policies).
   useEffect(() => {
@@ -157,6 +159,7 @@ export default function Title() {
   const items = [
     ...(hasSave ? [{ id: 'continue', label: <TitleLabel jp="つづきから" en="Continue" />, hint: `${p.name}` }] : []),
     ...(!hasSave ? [{ id: 'quick', label: <TitleLabel jp="すぐあそぶ" en="Quick start · 5 words" /> }] : []),
+    ...(!hasSave ? [{ id: 'explore', label: <TitleLabel jp="村を探検" en={three ? 'Explore in 3D' : 'Explore in 2D'} /> }] : []),
     { id: 'new', label: <TitleLabel jp="はじめから" en="New Game" /> },
     { id: 'settings', label: <TitleLabel jp="せってい" en="Settings" /> },
   ]
@@ -165,6 +168,10 @@ export default function Title() {
     if (id === 'quick' && !hasSave) {
       setState(quickStart)
       nav('/play/r1-first-spell', { replace: true })
+    } else if (id === 'explore' && !hasSave) {
+      if (three) setFxQuality(explorationQuality(fxQuality(), fxChosen(), touchDevice()))
+      setState(quickStart)
+      nav('/world', { replace: true })
     } else if (id === 'continue') nav('/world')
     else if (id === 'settings') nav('/settings')
     else if (id === 'new') {
@@ -202,7 +209,7 @@ export default function Title() {
         </h1>
         <div className="title-en">
           <span>
-            KOTOBA NO MAH<span className="macron">O</span>
+            KOTOBA NO MAHŌ
           </span>
           <small>~ The Magic of Words ~</small>
         </div>

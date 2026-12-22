@@ -40,6 +40,8 @@ const family = 'Noto Sans CJK JP'
 assert(execFileSync('fc-match', [family + ':style=Bold'], { encoding: 'utf8' }).includes(family),
   'Install Noto Sans CJK JP Bold before rebuilding the text texture.')
 const glyphList = [...glyphs].sort()
+// Append title-only glyphs so existing lesson text keeps its atlas coordinates.
+for (const char of 'Kotoba no Mahō') if (!glyphList.includes(char)) glyphList.push(char)
 const cell = 64
 const width = 32 * cell
 const height = Math.ceil(glyphList.length/32) * cell
@@ -63,4 +65,4 @@ for(const {char,x,y} of table){
 }
 await sharp(pixels,{raw:{width,height,channels:4}}).png({palette:true,colours:32,dither:0}).toFile(fileURLToPath(new URL('letters.png',root)))
 await writeFile(new URL('Book.tsv',root), lines.join('\n')+'\n','utf8')
-console.log('Packaged',lessons.length,'lessons,',glyphs.size,'glyphs and',maps.length,'maps.')
+console.log('Packaged',lessons.length,'lessons,',glyphList.length,'glyphs and',maps.length,'maps.')

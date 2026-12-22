@@ -38,7 +38,7 @@ function TopBar() {
         <span className="jp" lang="ja">
           言葉の魔法
         </span>
-        <span className="hide-xs">Kotoba no Maho</span>
+        <span className="hide-xs">Kotoba no Mahō</span>
       </Link>
       <div className="topbar-stats">
         <span className="chip" title={`${p.xp - cur} / ${nxt - cur} XP to next level`}>
