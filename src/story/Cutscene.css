@@ -567,3 +567,18 @@
   pointer-events: none;
   background: radial-gradient(ellipse at center, transparent 55%, rgba(40, 24, 8, 0.55));
 }
+
+/* Wide, short windows (laptops): the letterbox bars cost space the painting
+   needs, and the art ends up cropped to a thin strip that cuts off heads.
+   Give that height back to the stage. */
+@media (min-aspect-ratio: 17/9) and (max-height: 900px) {
+  .cutscene .cs-bar {
+    height: 0;
+  }
+  .cutscene .cs-stage {
+    margin-top: 0;
+  }
+  .cutscene .cs-dock {
+    margin-bottom: 12px;
+  }
+}

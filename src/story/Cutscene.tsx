@@ -8,6 +8,7 @@ import { Weave } from '../components/Weave'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ENEMY_SPRITES, PixelSprite } from '../art'
 import { BOSS_HD, preloadHd, speakerHd, useHdLoaded } from '../art/hd'
+import { CAST, HD_BY_ID } from '../art/hd/manifest'
 import { preloadRegionHd } from '../battle/hd'
 import { REGIONS } from '../data/regions'
 import { playMusic } from '../engine/music'
@@ -55,6 +56,18 @@ export function sceneArt(scene: Scene, i: number): { id: string; still: boolean 
   if (bg === 'void') return /-r5$/.test(scene.id) ? { id: 'battle-summit', still: false } : null
   const id = BG_HD[bg]
   return id ? { id, still: id.startsWith('intro') || id === 'ending' } : null
+}
+
+/**
+ * Whether the mage or Fude is already painted into a still, so the scene
+ * shouldn't add their bust or portrait on top (no duplicate characters).
+ */
+export function paintedIn(artId: string | undefined, actor: ActorId | undefined): boolean {
+  if (!artId || !actor) return false
+  const prompt = HD_BY_ID.get(artId)?.prompt ?? ''
+  if (actor === 'you') return prompt.includes(CAST.mage)
+  if (actor === 'fude') return prompt.includes(CAST.fude)
+  return false
 }
 
 /** Boss actors (drawn as big illustrations on stage). */
@@ -258,7 +271,8 @@ export function Cutscene({ id, onDone, onLater }: CutsceneProps) {
       }
     return { hero, other }
   }, [scene, i])
-  const bustOf = (a: ActorId | undefined) => (a ? speakerHd(SPEAKERS[a].sprite, a) : undefined)
+  const painted = (a: ActorId | undefined) => !!art?.still && paintedIn(art.id, a)
+  const bustOf = (a: ActorId | undefined) => (a && !painted(a) ? speakerHd(SPEAKERS[a].sprite, a) : undefined)
   const busts: Bust[] = []
   if (speakers.hero) {
     const id = bustOf(speakers.hero)
@@ -269,7 +283,7 @@ export function Cutscene({ id, onDone, onLater }: CutsceneProps) {
     if (id) busts.push({ id, side: 'right', active: step?.who === speakers.other, talking: typing && !isPause })
   }
   const whoBust = useHdLoaded(step?.who && !(stageBossUrl && step.who === stageBossActor) ? bustOf(step.who) : null)
-  const hidePortrait = !!whoBust || (!!stageBossUrl && step?.who === stageBossActor)
+  const hidePortrait = !!whoBust || (!!stageBossUrl && step?.who === stageBossActor) || (illustrated && painted(step?.who))
 
   // Screen shake without remounting the stage (keeps the art's pan/zoom running).
   const stageRef = useRef<HTMLDivElement>(null)

@@ -1,12 +1,15 @@
 .lesson-card {
   position: relative;
-  min-height: 360px;
+  /* Fill more of a laptop screen, and keep every card the same height so
+     the "Got it" button doesn't jump between words. */
+  min-height: clamp(360px, 62vh, 560px);
   display: flex;
   flex-direction: column;
   justify-content: center;
 }
 
 .lesson-meet {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -59,7 +62,8 @@
 
 .lesson-actions {
   justify-content: center;
-  margin-top: 12px;
+  margin-top: auto;
+  padding-top: 12px;
 }
 
 .lesson-en-prompt {
@@ -152,4 +156,9 @@
   .lesson-trio .choice {
     padding-block: 7px;
   }
+}
+
+/* Word cards: content centred in the space above a fixed button row. */
+.lesson-meet > .lesson-stage {
+  margin-top: auto;
 }
