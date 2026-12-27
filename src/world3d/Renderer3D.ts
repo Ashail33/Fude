@@ -861,7 +861,8 @@ export class Renderer3D extends Renderer {
         }
       })
     }
-    if (ghost) this.ghostMat.opacity = this.ghostToon.opacity = 0.3 + 0.18 * Math.sin(now / 180)
+    // faint enough to read as "not yet", solid enough to find on grass
+    if (ghost) this.ghostMat.opacity = this.ghostToon.opacity = 0.62 + 0.14 * Math.sin(now / 180)
   }
 
   private player3D(world: World, now: number, info: RenderInfo) {
