@@ -372,7 +372,10 @@ export function evaluateStroke(user: readonly Pt[], charStrokes: readonly string
       pass: false,
       score: Math.min(m.score, 30),
       matched: best,
-      message: `Wrong order: that is stroke ${best + 1}. Stroke ${index + 1} comes first.`,
+      message:
+        best < index
+          ? `That is stroke ${best + 1} again. Stroke ${index + 1} is next.`
+          : `Wrong order: that is stroke ${best + 1}. Stroke ${index + 1} comes first.`,
       metrics: m,
     }
   }

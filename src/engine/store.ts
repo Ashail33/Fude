@@ -503,7 +503,9 @@ export function recordResult(activity: Activity, result: GameResult, durationMs:
       : s.progress,
   }
 
-  const unlockedActivities = ACTIVITIES.filter((a) => !activityUnlocked(before, a) && activityUnlocked(s, a))
+  // The lesson just played can count as "newly unlocked" when it was opened
+  // ahead of the map (a direct link or the Next button), so leave it out.
+  const unlockedActivities = ACTIVITIES.filter((a) => a.id !== activity.id && !activityUnlocked(before, a) && activityUnlocked(s, a))
   const unlockedRegion = REGIONS.find((r) => !regionUnlocked(before, r.id) && regionUnlocked(s, r.id))?.id
   const newOutfits = OUTFITS.filter((o) => !outfitUnlocked(before, o.id) && outfitUnlocked(s, o.id)).map((o) => o.name)
   const newEffects = EFFECTS.filter((e) => !effectUnlocked(before, e.id) && effectUnlocked(s, e.id)).map((e) => e.name)

@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { speak } from '../engine/speech'
 import { setState, usePlayer } from '../engine/store'
+import { forPointer } from '../engine/pointerWords'
 import { weave, wovenTerms, type Segment, type Term } from '../engine/weave'
 
 // ─── Sightings: buffered, written to the save every few seconds ────────────
@@ -76,8 +77,9 @@ function Woven({ seg }: { seg: Exclude<Segment, string> }) {
 }
 
 /** English text, with whatever Japanese the player has learned woven in. */
-export function Weave({ text }: { text: string }) {
+export function Weave({ text: raw }: { text: string }) {
   const p = usePlayer()
+  const text = forPointer(raw)
   // stages only move between sightings, so weave against the save as of mount
   const segs = useMemo(() => weave(p, text), [text, p.srs, p.settings.weave, p.xp]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {

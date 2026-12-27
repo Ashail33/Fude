@@ -100,8 +100,26 @@ export function CommandMenu({
       } else g.style.transform = `translate(${x}px, ${y}px)`
     }
     place()
+    // The menu can open mid-animation (or before fonts load), when the entries
+    // haven't reached their final layout yet. Re-place once things settle so
+    // the cursor never points at a different entry than the highlight.
+    const list = g?.parentElement
+    const ro = typeof ResizeObserver !== 'undefined' && list ? new ResizeObserver(place) : null
+    if (ro && list) {
+      ro.observe(list)
+      for (const b of refs.current) if (b) ro.observe(b)
+    }
+    const raf = requestAnimationFrame(() => requestAnimationFrame(place))
+    const settle = window.setTimeout(place, 400)
+    list?.addEventListener('animationend', place)
     window.addEventListener('resize', place)
-    return () => window.removeEventListener('resize', place)
+    return () => {
+      ro?.disconnect()
+      cancelAnimationFrame(raf)
+      window.clearTimeout(settle)
+      list?.removeEventListener('animationend', place)
+      window.removeEventListener('resize', place)
+    }
   }, [sel, items.length, columns])
 
   return (
