@@ -272,7 +272,7 @@ function Results({
               {correct}/{result.reviews.length}
             </strong>
             <span className="muted small">
-              <T en="answers" jp="こたえ" />
+              <T en="words reviewed" jp="ふくしゅう" />
             </span>
           </div>
         )}

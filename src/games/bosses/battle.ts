@@ -153,6 +153,8 @@ export function useBossBattle(cfg: BossConfig): Battle {
   const start = useCallback(() => {
     if (live.current.status !== 'intro') return
     setSt('fight')
+    // the intro may have been scrolled to reach Begin: show the arena from the top
+    if (typeof window !== 'undefined') window.scrollTo?.(0, 0)
     next(startPhase)
   }, [next, startPhase])
 
