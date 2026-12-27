@@ -69,7 +69,7 @@ export interface GovernorOpts {
   warmup: number
   /** Lowest level the governor steps down to. */
   floor: FxLevel
-  /** Average frame time (ms) at or below which a window counts as comfortably smooth. */
+  /** Average frame time (ms) at or below which a window counts as comfortably smooth (a steady 60 Hz qualifies). */
   recover: number
   /** Smooth windows in a row before stepping back up one level. */
   upWindows: number
@@ -98,7 +98,7 @@ export class QualityGovernor {
     this.level = level
     this.ceiling = level
     const threshold = opts.threshold ?? 22
-    this.opts = { threshold, window: 90, warmup: 45, floor: 0, recover: threshold * 0.65, upWindows: 3, ...opts }
+    this.opts = { threshold, window: 90, warmup: 45, floor: 0, recover: threshold * 0.78, upWindows: 3, ...opts }
     this.skip = this.opts.warmup
   }
 

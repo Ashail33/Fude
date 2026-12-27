@@ -11,6 +11,23 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import type { Grade } from '../fx/grades'
 
+/**
+ * Scrubs the lit scene before bloom: an overflowing or NaN pixel (bright
+ * lanterns stacking up when the camera is zoomed out) would otherwise be
+ * smeared across the whole frame by the bloom blur and blank the screen.
+ */
+const SANITIZE = {
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse; varying vec2 vUv;
+    void main() {
+      vec4 c = texture2D(tDiffuse, vUv);
+      if (any(isnan(c)) || any(isinf(c))) c = vec4(0.0, 0.0, 0.0, 1.0);
+      gl_FragColor = clamp(c, 0.0, 16.0);
+    }`,
+}
+
 const TILT = {
   uniforms: { tDiffuse: { value: null }, uDir: { value: new THREE.Vector2() }, uFocus: { value: 0.4 }, uBand: { value: 0.12 }, uAmount: { value: 1 } },
   vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
@@ -100,6 +117,7 @@ export class Post {
     const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples })
     this.composer = new EffectComposer(renderer, rt)
     this.composer.addPass(new RenderPass(scene, camera))
+    this.composer.addPass(new ShaderPass(SANITIZE))
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.55, 0.85)
     this.composer.addPass(this.bloom)
     this.tiltH = new ShaderPass(TILT)
