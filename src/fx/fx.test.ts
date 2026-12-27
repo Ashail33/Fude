@@ -99,6 +99,46 @@ describe('quality', () => {
     expect(feed(30, 15)).toEqual([0])
     expect(feed(30, 100)).toEqual([])
   })
+  it('climbs back to the starting level once frames are fast again', () => {
+    const g = new QualityGovernor(3, { window: 10, warmup: 5, upWindows: 3 })
+    const seen: number[] = []
+    const feed = (ms: number, n: number) => {
+      for (let i = 0; i < n; i++) {
+        const r = g.push(ms)
+        if (r !== null) seen.push(r)
+      }
+    }
+    feed(40, 15) // a loading hitch
+    expect(seen).toEqual([2])
+    feed(8, 200)
+    expect(seen).toEqual([2, 3])
+    expect(g.level).toBe(3)
+    feed(8, 200)
+    expect(seen).toEqual([2, 3]) // never above the player's choice
+  })
+  it('stops retrying a level that stutters right after climbing to it', () => {
+    const g = new QualityGovernor(3, { window: 10, warmup: 0, upWindows: 1 })
+    const run = (ms: number, n: number) => {
+      const out: number[] = []
+      for (let i = 0; i < n; i++) {
+        const r = g.push(ms)
+        if (r !== null) out.push(r)
+      }
+      return out
+    }
+    expect(run(40, 10)).toEqual([2])
+    expect(run(8, 10)).toEqual([3])
+    expect(run(40, 10)).toEqual([2])
+    expect(g.ceiling).toBe(2)
+    expect(run(8, 100)).toEqual([])
+    g.reset(3, 3) // the player picks High again
+    expect(g.ceiling).toBe(3)
+  })
+  it('respects a floor', () => {
+    const g = new QualityGovernor(3, { window: 10, warmup: 0, floor: 1 })
+    for (let i = 0; i < 200; i++) g.push(60)
+    expect(g.level).toBe(1)
+  })
   it('ignores hitches from tab switches', () => {
     const g = new QualityGovernor(3, { window: 10, warmup: 0 })
     for (let i = 0; i < 50; i++) expect(g.push(i % 5 === 0 ? 2000 : 16)).toBeNull()

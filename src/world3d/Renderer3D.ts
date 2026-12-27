@@ -148,9 +148,15 @@ export class Renderer3D extends Renderer {
     const q = fxQuality()
     // phones and tablets start a step down unless the player chose 'high' themselves
     this.level = q === 'low' || (q === 'high' && !fxChosen() && touchDevice()) ? 2 : 3
-    this.governor = new QualityGovernor(this.level, { threshold: 24 })
+    // The 3D view never goes below level 1 (no post-processing); it climbs back
+    // up to the player's choice once loading hitches have passed.
+    this.governor = new QualityGovernor(this.level, { threshold: 24, floor: 1 })
+    this.governor.ceiling = q === 'low' ? 2 : 3
     this.unsubQ = onFxQuality((nq) => {
-      if (nq === 'high' || nq === 'low') this.applyLevel(nq === 'low' ? 2 : 3)
+      if (nq !== 'high' && nq !== 'low') return
+      const lv = nq === 'low' ? 2 : 3
+      this.governor.reset(lv, lv)
+      this.applyLevel(lv)
     })
     this.glCanvas = document.createElement('canvas')
     this.glCanvas.className = 'ow-canvas ow-3d'
@@ -1014,9 +1020,10 @@ export class Renderer3D extends Renderer {
     const ms = this.lastT ? now - this.lastT : 16
     this.lastT = now
     // very slow frames still count (capped), so a struggling GPU steps down too
+    const was = this.level
     const nl = this.governor.push(Math.min(ms, 240))
     if (nl !== null) {
-      console.info(`[3d] frame time high — quality level ${nl}`)
+      console.info(`[3d] ${nl < was ? 'frame time high' : 'running smoothly'} — quality level ${nl}`)
       this.applyLevel(nl)
     }
     this.uTime.value = now / 1000

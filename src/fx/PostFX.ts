@@ -90,7 +90,7 @@ export class PostFX {
     c.addEventListener('webglcontextrestored', () => this.resize(this.vw, this.vh, this.scale, this.dpr))
     this.unsub = onFxQuality((q) => {
       this.level = startLevel(q)
-      this.governor.reset(this.level)
+      this.governor.reset(this.level, this.level)
       this.dead = false
       this.resize(this.vw, this.vh, this.scale, this.dpr)
     })
@@ -146,9 +146,10 @@ export class PostFX {
     if (this.last) {
       const ms = f.now - this.last
       if (ms > 0 && ms < 250) this.frameMs = this.frameMs * 0.95 + ms * 0.05
+      const was = this.level
       const nl = this.governor.push(ms)
       if (nl !== null) {
-        console.info(`[fx] frame time high — quality level ${nl}`)
+        console.info(`[fx] ${nl < was ? 'frame time high' : 'running smoothly'} — quality level ${nl}`)
         this.level = nl
         this.resize(this.vw, this.vh, this.scale, this.dpr)
       }

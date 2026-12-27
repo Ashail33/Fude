@@ -67,22 +67,38 @@ export interface GovernorOpts {
   window: number
   /** Frames ignored after start / each change (shader warm-up, texture allocation). */
   warmup: number
+  /** Lowest level the governor steps down to. */
+  floor: FxLevel
+  /** Average frame time (ms) at or below which a window counts as comfortably smooth. */
+  recover: number
+  /** Smooth windows in a row before stepping back up one level. */
+  upWindows: number
 }
 
 /**
- * Watches frame times and steps the level down (never up) when the running
- * average exceeds the threshold. Pure: feed it frame intervals in ms.
+ * Watches frame times and steps the level down when the running average
+ * exceeds the threshold, and back up (never above the starting level) once
+ * frames stay comfortably fast. Loading hitches no longer cost the whole
+ * session's quality. A level that stutters right after a step up is not
+ * tried again. Pure: feed it frame intervals in ms.
  */
 export class QualityGovernor {
   level: FxLevel
+  /** Highest level it may climb back to (the player's choice). */
+  ceiling: FxLevel
   opts: GovernorOpts
   private skip: number
   private sum = 0
   private n = 0
+  private good = 0
+  /** Level reached by the last step up, until it has proved itself. */
+  private trial: FxLevel | null = null
 
   constructor(level: FxLevel, opts: Partial<GovernorOpts> = {}) {
     this.level = level
-    this.opts = { threshold: 22, window: 90, warmup: 45, ...opts }
+    this.ceiling = level
+    const threshold = opts.threshold ?? 22
+    this.opts = { threshold, window: 90, warmup: 45, floor: 0, recover: threshold * 0.65, upWindows: 3, ...opts }
     this.skip = this.opts.warmup
   }
 
@@ -101,16 +117,41 @@ export class QualityGovernor {
     const avg = this.sum / this.n
     this.sum = 0
     this.n = 0
-    if (avg <= this.opts.threshold) return null
-    this.level = (this.level - 1) as FxLevel
-    this.skip = this.opts.warmup
-    return this.level
+    if (avg > this.opts.threshold) {
+      this.good = 0
+      // The level we just climbed to can't hold its frame rate: stay below it.
+      if (this.trial === this.level) this.ceiling = (this.level - 1) as FxLevel
+      this.trial = null
+      if (this.level <= this.opts.floor) return null
+      return this.change((this.level - 1) as FxLevel)
+    }
+    if (this.trial === this.level) this.trial = null
+    if (avg <= this.opts.recover && this.level < this.ceiling) {
+      if (++this.good < this.opts.upWindows) return null
+      this.good = 0
+      this.trial = (this.level + 1) as FxLevel
+      return this.change(this.trial)
+    }
+    this.good = 0
+    return null
   }
 
-  reset(level: FxLevel) {
+  /** Restart measuring at `level`; pass `ceiling` when the player picks a quality. */
+  reset(level: FxLevel, ceiling?: FxLevel) {
     this.level = level
+    if (ceiling !== undefined) {
+      this.ceiling = ceiling
+      this.trial = null
+    }
     this.sum = 0
     this.n = 0
+    this.good = 0
     this.skip = this.opts.warmup
+  }
+
+  private change(level: FxLevel): FxLevel {
+    this.level = level
+    this.skip = this.opts.warmup
+    return level
   }
 }
