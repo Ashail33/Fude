@@ -84,7 +84,7 @@ export function storyMarkers(s: PlayerState): Set<string> {
     } else if (st < t.stages.length)
       for (const id of t.stages[st].target ?? []) {
         // a target this stage has already dealt with (a lit lantern) needs no marker
-        if (t.ghost?.[id] && !t.ghost[id](s)) continue
+        if (GHOST[id] && !GHOST[id](s)) continue
         out.add(id)
       }
   }
