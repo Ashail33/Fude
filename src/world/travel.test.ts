@@ -42,7 +42,7 @@ describe('free play cheat (ずる / チート)', () => {
   it('opens every region, level and boss without touching progress', async () => {
     const { activityUnlocked, freePlay, FREE_PLAY_FLAG, regionUnlocked, wardOpen } = await import('../engine/store')
     const { ACTIVITIES } = await import('../data/regions')
-    const s = freshState('Tester')
+    const s = freshState()
     expect(travelReady(s)).toBe(false)
     expect(REGIONS.every((r) => regionUnlocked(s, r.id))).toBe(false)
     const cheat = { ...s, flags: { ...s.flags, [FREE_PLAY_FLAG]: 1 } }
