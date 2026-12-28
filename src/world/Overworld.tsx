@@ -17,7 +17,7 @@ import { xpForLevel } from '../engine/rewards'
 import { sfx } from '../engine/sfx'
 import { speak } from '../engine/speech'
 import { strength } from '../engine/srs'
-import { activityUnlocked, addItem, getState, grantRewards, isPassed, level, markOpened, recordEpisodes, regionUnlocked, setFlag, setState, setWorldPos, usePlayer, type PlayerState } from '../engine/store'
+import { activityUnlocked, addItem, FREE_PLAY_FLAG, freePlay, getState, grantRewards, isPassed, level, markOpened, recordEpisodes, regionUnlocked, setFlag, setState, setWorldPos, usePlayer, type PlayerState } from '../engine/store'
 import type { Activity } from '../games/types'
 import { fadingAnchors, placeAt } from '../engine/palace'
 import { ensureStories, placesOf } from '../engine/palaceAI'
@@ -29,7 +29,7 @@ import { Bi, Dialog, type ReviewStep, type Step } from './Dialog'
 import { palaceSteps } from './palaceSteps'
 import { nextActivity, nextObjective } from './progress'
 import { entityAt, OPPOSITE, World } from './engine'
-import { HINT_FLAG as TRAVEL_HINT, isTravelWord, TRAVEL_WORDS, travelReady, travelTaught } from './travel'
+import { HINT_FLAG as TRAVEL_HINT, isCheatWord, isTravelWord, TRAVEL_WORDS, travelReady, travelTaught } from './travel'
 import { TravelMap } from './TravelMap'
 import { castScript, taleLog, entityGhost, entityMoved, entityVisible, fizzle, makeCtx, mapCastScript, storyMarkers, talkScript } from '../story/tales/engine'
 import { claimCache } from '../arcade/story'
@@ -462,6 +462,19 @@ export default function Overworld() {
     setDialog({
       steps: [
         c.cast(target ? { jp: `${target.jp}に ことばを となえる…`, en: `Cast a word at the ${target.en}…` } : { jp: 'ことばを となえる…', en: 'Cast a word…' }, (k) => {
+          if (isCheatWord(k)) {
+            const already = freePlay(getState())
+            if (!already) setFlag(FREE_PLAY_FLAG)
+            setFlag(TRAVEL_HINT)
+            c.sparkle('spark')
+            travelPending.current = true
+            return [
+              already
+                ? c.fude('もう ぜんぶ ひらいてるよ。どこへ いく？', 'Everything is already open. Where to?')
+                : c.fude('ずる！ …まあ、いっか。ぜんぶの みちを ひらいたよ！', 'Cheat! …Oh, fine. Every road, level and boss is open now!'),
+              c.narrate('✦ みちの ちずが ひらいた！ どこへ とんで いく？', '✦ A map of the road unrolls before you! Where will you fly?'),
+            ]
+          }
           const script = e ? castScript(e.spec.id) : mapCastScript(w.map.id)
           const out = script?.(c, k)
           if (out) return out

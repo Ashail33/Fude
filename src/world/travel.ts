@@ -12,6 +12,14 @@ export const TRAVEL_WORDS: Record<string, string | null> = { たび: null, と�
 
 export const isTravelWord = (kana: string) => kana in TRAVEL_WORDS
 
+/**
+ * The cheat words: ずる (zuru, "cheat") and チート (chīto, the gamer's word).
+ * Cast kana has its long-vowel mark stripped, so チート arrives as ちと;
+ * ちいと and ちいと-style romaji (chiito) are accepted too.
+ */
+export const CHEAT_WORDS = new Set(['ずる', 'ちと', 'ちいと'])
+export const isCheatWord = (kana: string) => CHEAT_WORDS.has(kana)
+
 export const HINT_FLAG = 'hint.travel'
 
 export interface TravelStop {

@@ -330,7 +330,15 @@ export function isPassed(s: PlayerState, activityId: string): boolean {
   return (s.progress[activityId]?.stars ?? 0) > 0
 }
 
+/**
+ * Free play (the ずる / チート cheat): every region, level and boss is open,
+ * so the travel spell can take you anywhere. Real progress is untouched.
+ */
+export const FREE_PLAY_FLAG = 'cheat.free'
+export const freePlay = (s: PlayerState) => flagOf(s, FREE_PLAY_FLAG) > 0
+
 export function regionUnlocked(s: PlayerState, region: number): boolean {
+  if (freePlay(s)) return true
   const prev = prevRegion(region)
   if (prev === undefined) return true
   if (isPassed(s, bossOf(prev).id)) return true
@@ -346,12 +354,13 @@ export const wardFlag = (region: number) => `road.ward.r${region}`
 
 /** Is the ward around this region's boss broken (or the boss already beaten)? */
 export function wardOpen(s: PlayerState, region: number): boolean {
+  if (freePlay(s)) return true
   return flagOf(s, wardFlag(region)) > 0 || activitiesFor(region).some((a) => a.stage === 'boss' && isPassed(s, a.id))
 }
 
 export function activityUnlocked(s: PlayerState, a: Activity): boolean {
   if (!regionUnlocked(s, a.region)) return false
-  if (isPassed(s, a.id)) return true
+  if (isPassed(s, a.id) || freePlay(s)) return true
   if (a.stage === 'boss' && !wardOpen(s, a.region)) return false
   const list = activitiesFor(a.region)
   const i = list.findIndex((x) => x.id === a.id)

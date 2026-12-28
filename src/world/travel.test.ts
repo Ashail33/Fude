@@ -30,3 +30,27 @@ describe('the travel spell', () => {
     expect(travelReady(s)).toBe(open.length >= 2)
   })
 })
+
+describe('free play cheat (ずる / チート)', () => {
+  it('recognises the cheat words as the cast box delivers them', async () => {
+    const { isCheatWord } = await import('./travel')
+    const { toKana } = await import('../story/tales/engine')
+    for (const typed of ['zuru', 'ずる', 'ズル', 'chi-to', 'chiito', 'チート', 'ちーと']) expect(isCheatWord(toKana(typed)), typed).toBe(true)
+    for (const typed of ['tabi', 'hi', 'zu', 'chi']) expect(isCheatWord(toKana(typed)), typed).toBe(false)
+  })
+
+  it('opens every region, level and boss without touching progress', async () => {
+    const { activityUnlocked, freePlay, FREE_PLAY_FLAG, regionUnlocked, wardOpen } = await import('../engine/store')
+    const { ACTIVITIES } = await import('../data/regions')
+    const s = freshState('Tester')
+    expect(travelReady(s)).toBe(false)
+    expect(REGIONS.every((r) => regionUnlocked(s, r.id))).toBe(false)
+    const cheat = { ...s, flags: { ...s.flags, [FREE_PLAY_FLAG]: 1 } }
+    expect(freePlay(cheat)).toBe(true)
+    expect(REGIONS.every((r) => regionUnlocked(cheat, r.id) && wardOpen(cheat, r.id))).toBe(true)
+    expect(ACTIVITIES.every((a) => activityUnlocked(cheat, a))).toBe(true)
+    expect(travelReady(cheat)).toBe(true)
+    expect(travelStops(cheat).every((t) => t.open)).toBe(true)
+    expect(cheat.progress).toEqual(s.progress)
+  })
+})
