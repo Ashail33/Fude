@@ -64,6 +64,13 @@ const HUMANS: Record<string, Partial<Human>> = {
   child: { cloth: P.orange, trim: P.gold, legs: P.navy, hair: P.woodDark, hairStyle: 'topknot', scale: 0.78 },
   stationmaster: { cloth: P.navy, trim: P.gold, legs: P.navy, hat: 'cap', hatColor: P.navy, hair: P.mist, hairStyle: 'short', beard: P.mist },
   nopperabo: { skin: P.paper, cloth: P.lilac, trim: P.paper, robe: true, hair: P.night, hairStyle: 'long', faceless: true },
+  grocer: { cloth: P.leaf, trim: P.paper, apron: P.paper, hat: 'bandana', hatColor: P.leafDark, hair: P.woodDark, hairStyle: 'short' },
+  maskmaker: { cloth: P.woodDark, trim: P.vermilion, robe: true, hair: P.mist, hairStyle: 'bun', beard: P.mist },
+  dancer: { cloth: P.crimson, trim: P.gold, robe: true, hair: P.night, hairStyle: 'bun', skin: P.paper },
+  hannya: { skin: P.paper, cloth: P.crimson, trim: P.ink, robe: true, hair: P.night, hairStyle: 'long', horns: true, scale: 1.1 },
+  imp: { skin: P.violet, cloth: P.ink, trim: P.gold, legs: P.ink, hair: P.ink, hairStyle: 'spiky', horns: true, scale: 0.7 },
+  umibozu: { skin: P.navy, cloth: P.waterDeep, trim: P.navy, robe: true, hair: P.navy, hairStyle: 'bald', faceless: true, scale: 1.7 },
+  mushroom: { skin: P.paper, cloth: P.paper, trim: P.sand, legs: P.paper, hat: 'kasa', hatColor: P.crimson, hairStyle: 'bald', hair: P.paper, scale: 0.6 },
   oni: { skin: P.fire, cloth: P.gold, trim: P.ink, legs: P.fire, hair: P.ink, hairStyle: 'spiky', horns: true, prop: 'club', scale: 1.45 },
 }
 
@@ -238,6 +245,7 @@ const BEASTS: Record<string, Beast> = {
   cat: { fur: P.stone, belly: P.paper, accent: P.sakuraDark, ear: 'point', tail: 'thin', size: 0.8 },
   dog: { fur: P.woodLight, belly: P.paper, accent: P.ink, ear: 'floppy', tail: 'curl', size: 0.9 },
   fox: { fur: P.orange, belly: P.paper, accent: P.crimson, ear: 'point', tail: 'bushy', size: 0.9 },
+  bat: { fur: P.night, belly: P.dusk, accent: P.crimson, ear: 'point', tail: 'thin', size: 0.6 },
   monkey: { fur: P.woodDark, belly: P.sand, accent: P.sakuraDark, ear: 'round', tail: 'thin', size: 0.85 },
   kitsune: { fur: P.paper, belly: P.white, accent: P.vermilion, ear: 'point', tail: 'multi', size: 1.1 },
 }
