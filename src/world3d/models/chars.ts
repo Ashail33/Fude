@@ -23,7 +23,7 @@ export interface Model {
   dispose(): void
 }
 
-type Hat = 'wizard' | 'kasa' | 'helmet' | 'crown' | 'eboshi' | 'bandana' | 'none'
+type Hat = 'wizard' | 'kasa' | 'helmet' | 'crown' | 'eboshi' | 'bandana' | 'cap' | 'none'
 type Hair = 'short' | 'bun' | 'long' | 'bald' | 'spiky' | 'topknot'
 type Prop = 'staff' | 'spear' | 'cane' | 'keys' | 'club' | 'none'
 
@@ -44,6 +44,8 @@ interface Human {
   prop: Prop
   scale: number
   horns?: boolean
+  /** No face at all (the nopperabo). */
+  faceless?: boolean
 }
 
 const P = PAL
@@ -60,6 +62,8 @@ const HUMANS: Record<string, Partial<Human>> = {
   'villager-b': { cloth: P.water, trim: P.paper, robe: true, hair: P.night, hairStyle: 'long' },
   scribe: { cloth: P.lilac, trim: P.paper, legs: P.navy, robe: true, hair: P.night, hairStyle: 'long', prop: 'staff' },
   child: { cloth: P.orange, trim: P.gold, legs: P.navy, hair: P.woodDark, hairStyle: 'topknot', scale: 0.78 },
+  stationmaster: { cloth: P.navy, trim: P.gold, legs: P.navy, hat: 'cap', hatColor: P.navy, hair: P.mist, hairStyle: 'short', beard: P.mist },
+  nopperabo: { skin: P.paper, cloth: P.lilac, trim: P.paper, robe: true, hair: P.night, hairStyle: 'long', faceless: true },
   oni: { skin: P.fire, cloth: P.gold, trim: P.ink, legs: P.fire, hair: P.ink, hairStyle: 'spiky', horns: true, prop: 'club', scale: 1.45 },
 }
 
@@ -117,8 +121,10 @@ function humanModel(id: string, mat: THREE.Material, outfit?: string): Model {
   const hy = 0.78
   b.add(G.cyl, h.skin, T([0, 0.56, 0], [0.06, 0.06, 0.06]))
   b.add(G.sphere, h.skin, T([0, hy, 0], [0.26, 0.245, 0.24]))
-  eyes(b, hy - 0.02, 0.225, 0.09, 0.045, h.horns ? P.gold : P.ink)
-  for (const s of [-1, 1]) b.add(G.sphere, P.sakura, T([s * 0.15, hy - 0.08, 0.2], [0.04, 0.02, 0.015]))
+  if (!h.faceless) {
+    eyes(b, hy - 0.02, 0.225, 0.09, 0.045, h.horns ? P.gold : P.ink)
+    for (const s of [-1, 1]) b.add(G.sphere, P.sakura, T([s * 0.15, hy - 0.08, 0.2], [0.04, 0.02, 0.015]))
+  }
   if (h.horns) for (const s of [-1, 1]) b.add(G.cone, P.paper, T([s * 0.1, hy + 0.2, 0], [0.04, 0.14, 0.04], [0, 0, -s * 0.35]))
   // hair
   if (h.hairStyle !== 'bald') b.add(G.sphere, h.hair, T([0, hy + 0.04, -0.04], [0.272, 0.25, 0.24]))
@@ -148,6 +154,12 @@ function humanModel(id: string, mat: THREE.Material, outfit?: string): Model {
     b.add(G.sphere, P.vermilion, T([0, hy + 0.2, 0.14], 0.03))
   } else if (h.hat === 'eboshi') b.add(G.capsule, hc, T([0, hy + 0.24, -0.04], [0.1, 0.12, 0.08], [-0.3, 0, 0]))
   else if (h.hat === 'bandana') b.add(G.sphere, hc, T([0, hy + 0.08, -0.02], [0.275, 0.15, 0.26]))
+  else if (h.hat === 'cap') {
+    // a station cap: flat crown, gold band and a peak
+    b.add(G.cyl, hc, T([0, hy + 0.2, -0.01], [0.27, 0.07, 0.27]))
+    b.add(G.cyl, P.gold, T([0, hy + 0.15, -0.01], [0.265, 0.025, 0.265]))
+    b.add(G.box, P.ink, T([0, hy + 0.13, 0.22], [0.2, 0.02, 0.1], [0.25, 0, 0]))
+  }
   const torso = meshOf(b, mat)
   body.add(torso)
 
@@ -226,6 +238,7 @@ const BEASTS: Record<string, Beast> = {
   cat: { fur: P.stone, belly: P.paper, accent: P.sakuraDark, ear: 'point', tail: 'thin', size: 0.8 },
   dog: { fur: P.woodLight, belly: P.paper, accent: P.ink, ear: 'floppy', tail: 'curl', size: 0.9 },
   fox: { fur: P.orange, belly: P.paper, accent: P.crimson, ear: 'point', tail: 'bushy', size: 0.9 },
+  monkey: { fur: P.woodDark, belly: P.sand, accent: P.sakuraDark, ear: 'round', tail: 'thin', size: 0.85 },
   kitsune: { fur: P.paper, belly: P.white, accent: P.vermilion, ear: 'point', tail: 'multi', size: 1.1 },
 }
 
