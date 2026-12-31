@@ -13,6 +13,7 @@ import { CAST, HD_BY_ID } from '../art/hd/manifest'
 import { preloadRegionHd } from '../battle/hd'
 import { REGIONS } from '../data/regions'
 import { playMusic } from '../engine/music'
+import { Film, useHasFilm } from './Film'
 import { sfx } from '../engine/sfx'
 import { lineKey, hasRecording, playLine, stopLine } from '../engine/voiceLines'
 import { voices } from '../engine/voice'
@@ -90,7 +91,16 @@ function sceneAssets(scene: Scene): string[] {
   return [...ids]
 }
 
-export function Cutscene({ id, onDone, onLater }: CutsceneProps) {
+/** A scene with a film plays the film; any other (or a film that won't load) plays as usual. */
+export function Cutscene(props: CutsceneProps) {
+  const hasFilm = useHasFilm(props.id)
+  const [failed, setFailed] = useState(false)
+  if (hasFilm === null) return <div className="cutscene" />
+  if (hasFilm && !failed) return <Film id={props.id} onDone={props.onDone} onFail={() => setFailed(true)} />
+  return <SceneCutscene {...props} />
+}
+
+function SceneCutscene({ id, onDone, onLater }: CutsceneProps) {
   const scene = SCENES[id]
   const p = usePlayer()
   const imm = immersionOf(p)

@@ -1570,3 +1570,23 @@ input[type='radio'] {
 .cs-primary ruby {
   ruby-align: center;
 }
+
+/* a scene told as a film: the picture fills the stage, the line sits in the usual window */
+.cutscene.film .film-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #000;
+}
+.cutscene.film .film-line {
+  animation: cs-line-in 0.35s ease-out;
+}
+@keyframes cs-line-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.cutscene.film .film-idle {
+  visibility: hidden;
+}
