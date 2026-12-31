@@ -7,7 +7,7 @@ def dur(p): return float(subprocess.run(['ffprobe','-v','error','-show_entries',
 shots = [s for s in S if os.path.exists(f"{D}/shots/{s['n']}.mp4")]
 # 1) video track: shots that continue the last one cut straight on; a new scene dips through black
 os.makedirs(f'{D}/norm', exist_ok=True)
-fresh = {s['n'] for s in S if 'start' in s} | {17}
+fresh = {s['n'] for s in S if 'start' in s} | {17, 18}
 for k, s in enumerate(shots):
     n = s['n']; nxt = shots[k+1]['n'] if k+1 < len(shots) else None
     f = []

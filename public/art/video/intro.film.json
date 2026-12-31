@@ -1,5 +1,6 @@
 [
  {
+  "n": 1,
   "t": 1.2,
   "end": 4.62,
   "who": "N",
@@ -7,6 +8,7 @@
   "en": "Long ago, every word in the world was alive."
  },
  {
+  "n": 2,
   "t": 11.2,
   "end": 14.23,
   "who": "N",
@@ -14,20 +16,23 @@
   "en": "Say みず (water), and rivers would flow."
  },
  {
+  "n": 3,
   "t": 21.2,
-  "end": 24.07,
+  "end": 24.23,
   "who": "N",
   "jp": "「はな」と かけば、はなが さく。",
   "en": "Write はな (flower), and flowers would bloom."
  },
  {
+  "n": 4,
   "t": 31.2,
-  "end": 35.75,
+  "end": 35.59,
   "who": "N",
   "jp": "ひとびとは ことばで うたい、ことばで ともだちを よびました。",
   "en": "People sang with words, and called their friends by name."
  },
  {
+  "n": 5,
   "t": 41.2,
   "end": 45.09,
   "who": "N",
@@ -35,6 +40,7 @@
   "en": "Words were magic. The magic that made the world."
  },
  {
+  "n": 6,
   "t": 51.2,
   "end": 55.01,
   "who": "N",
@@ -42,48 +48,55 @@
   "en": "But one night, a dark hole opened in the sky."
  },
  {
+  "n": 7,
   "t": 61.2,
-  "end": 63.58,
+  "end": 63.73,
   "who": "N",
   "jp": "こくうの りゅうが、きたのです。",
   "en": "The Void Dragon had come."
  },
  {
+  "n": 8,
   "t": 71.2,
-  "end": 75.2,
+  "end": 75.28,
   "who": "N",
   "jp": "りゅうは ことばを のみこみ、せかいじゅうに ばらまきました。",
   "en": "It swallowed the first words and scattered them across the land."
  },
  {
+  "n": 9,
   "t": 81.2,
-  "end": 83.19,
+  "end": 82.95,
   "who": "N",
   "jp": "はしは きりに なり…",
   "en": "Bridges turned to mist…"
  },
  {
+  "n": 10,
   "t": 91.2,
-  "end": 93.5,
+  "end": 93.34,
   "who": "N",
   "jp": "うたは ことばを なくし…",
   "en": "Songs lost their words…"
  },
  {
+  "n": 11,
   "t": 101.2,
-  "end": 104.7,
+  "end": 104.54,
   "who": "N",
   "jp": "ともだちは、おたがいの なまえを わすれました。",
   "en": "Friends forgot each other's names."
  },
  {
+  "n": 12,
   "t": 111.2,
-  "end": 116.56,
+  "end": 115.82,
   "who": "N",
   "jp": "ふでの せいれい フデも、ちからを なくして、おちていきました。",
   "en": "Even Fude, the brush spirit, lost her strength and fell."
  },
  {
+  "n": 13,
   "t": 121.2,
   "end": 123.03,
   "who": "F",
@@ -91,6 +104,7 @@
   "en": "Wake up! Wake up!"
  },
  {
+  "n": 14,
   "t": 131.2,
   "end": 133.19,
   "who": "F",
@@ -98,20 +112,23 @@
   "en": "Oh, thank goodness! Good morning!"
  },
  {
+  "n": 15,
   "t": 141.2,
-  "end": 144.7,
+  "end": 144.47,
   "who": "F",
   "jp": "わたしは フデ。ふでの せいれいです。",
   "en": "I'm Fude, a brush spirit."
  },
  {
+  "n": 16,
   "t": 151.2,
-  "end": 155.98,
+  "end": 156.06,
   "who": "F",
   "jp": "ことばが きえていくの。なまえの ないものは、きえてしまう…",
   "en": "The words are fading. Whatever has no name slowly disappears…"
  },
  {
+  "n": 17,
   "t": 161.2,
   "end": 164.39,
   "who": "F",
@@ -119,6 +136,7 @@
   "en": "But you can still see the words!"
  },
  {
+  "n": 18,
   "t": 171.2,
   "end": 173.73,
   "who": "F",
@@ -126,6 +144,7 @@
   "en": "That's word magic!"
  },
  {
+  "n": 19,
   "t": 181.2,
   "end": 184.23,
   "who": "F",
@@ -133,6 +152,7 @@
   "en": "Let's learn the words again and heal the world!"
  },
  {
+  "n": 20,
   "t": 191.2,
   "end": 191.98,
   "who": "Y",
@@ -140,6 +160,7 @@
   "en": "Yes!"
  },
  {
+  "n": 21,
   "t": 201.2,
   "end": 204.78,
   "who": "N",
