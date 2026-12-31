@@ -18,7 +18,7 @@ import { lineKey, hasRecording, playLine, stopLine } from '../engine/voiceLines'
 import { voices } from '../engine/voice'
 import { getState, immersionOf, markScene, usePlayer } from '../engine/store'
 import { SceneBackdrop } from './Backdrop'
-import { KenBurns, VnBusts, type Bust } from '../ui/Hd'
+import { KenBurns, useSceneVideo, VnBusts, type Bust } from '../ui/Hd'
 import { LivingArt } from '../anim/LivingArt'
 import { backdropAt, castAt, fill, SCENES, SPEAKERS, speechText, type ActorId, type Backdrop, type Scene } from './scenes'
 import './Cutscene.css'
@@ -256,6 +256,7 @@ export function Cutscene({ id, onDone, onLater }: CutsceneProps) {
   // ─── Illustrated art (falls back to the tile diorama + pixel actors) ───
   const art = scene ? sceneArt(scene, i) : null
   const artUrl = useHdLoaded(art?.id)
+  const artVideo = useSceneVideo(art?.still ? art.id : null)
   const stageBossActor = cast.find((a) => bossHd(a))
   const stageBossUrl = useHdLoaded(artUrl && !art?.still && stageBossActor ? bossHd(stageBossActor) : null)
   const illustrated = !!artUrl && (!!art?.still || !!stageBossUrl)
@@ -309,7 +310,7 @@ export function Cutscene({ id, onDone, onLater }: CutsceneProps) {
       <div className="cs-bar cs-bar-top" />
       <div ref={stageRef} className={`cs-stage ${illustrated ? 'illustrated' : ''}`}>
         <SceneBackdrop key={bg} bg={bg} className="cs-fade-in" />
-        <KenBurns url={artUrl} className="cs-art" motion={art?.still ? undefined : 'kb-c'} />
+        <KenBurns url={artUrl} video={artVideo} className="cs-art" motion={art?.still ? undefined : 'kb-c'} />
         {stageBossUrl && stageBossActor && (
           <div key={stageBossActor} className={`cs-boss ${stageBossActor === 'dragon' ? 'dragon' : ''} ${step.who === stageBossActor ? 'talking' : step.who ? 'listening' : ''}`}>
             {emoteTarget === stageBossActor && (

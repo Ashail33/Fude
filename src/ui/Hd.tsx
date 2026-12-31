@@ -26,15 +26,42 @@ const KB_VARIANTS = ['kb-a', 'kb-b', 'kb-c', 'kb-d']
  * Ken Burns still: shows `url` (already decoded) with a slow pan/zoom;
  * changing `url` crossfades. `motion` picks the move (defaults to a hash of the url).
  */
-export function KenBurns({ url, className, motion, children }: { url: string | null; className?: string; motion?: string; children?: ReactNode }) {
-  const [layers, setLayers] = useState<{ url: string; key: number; kb: string }[]>([])
+/** Animated takes of the painted scenes (public/art/video/<id>.mp4, listed in available.json). */
+let videoIds: Set<string> | null = null
+let videoLoading: Promise<void> | null = null
+function loadVideos(): Promise<void> {
+  videoLoading ??= fetch(`${import.meta.env?.BASE_URL ?? '/'}art/video/available.json`)
+    .then((r) => (r.ok ? r.json() : []))
+    .then((ids: unknown) => {
+      videoIds = new Set(Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : [])
+    })
+    .catch(() => {
+      videoIds = new Set()
+    })
+  return videoLoading
+}
+void loadVideos()
+
+/** The animated version of a painted scene, if there is one (and motion isn't reduced). */
+export function useSceneVideo(id: string | null | undefined): string | null {
+  const [, bump] = useState(0)
+  useEffect(() => {
+    if (!videoIds) void loadVideos().then(() => bump((n) => n + 1))
+  }, [])
+  if (!id || !videoIds?.has(id)) return null
+  if (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches) return null
+  return `${import.meta.env?.BASE_URL ?? '/'}art/video/${id}.mp4`
+}
+
+export function KenBurns({ url, video, className, motion, children }: { url: string | null; video?: string | null; className?: string; motion?: string; children?: ReactNode }) {
+  const [layers, setLayers] = useState<{ url: string; video?: string | null; key: number; kb: string }[]>([])
   useEffect(() => {
     if (!url) {
       setLayers([])
       return
     }
-    setLayers((l) => (l.at(-1)?.url === url ? l : [...l.slice(-1), { url, key: layerSeq++, kb: motion ?? KB_VARIANTS[hash(url) % KB_VARIANTS.length] }]))
-  }, [url, motion])
+    setLayers((l) => (l.at(-1)?.url === url && l.at(-1)?.video === video ? l : [...l.slice(-1), { url, video, key: layerSeq++, kb: video ? 'kb-still' : (motion ?? KB_VARIANTS[hash(url) % KB_VARIANTS.length]) }]))
+  }, [url, video, motion])
   useEffect(() => {
     if (layers.length < 2) return
     const t = setTimeout(() => setLayers((l) => l.slice(-1)), 1500)
@@ -45,7 +72,29 @@ export function KenBurns({ url, className, motion, children }: { url: string | n
     <div className={`kb-stack ${className ?? ''}`} aria-hidden>
       {layers.map((L) => (
         <div key={L.key} className={`kb-layer ${L.kb}`}>
-          <img className="hd-img kb-img" src={L.url} alt="" draggable={false} />
+          {L.video ? (
+            // the painting comes alive: a short seamless loop, with the still as its poster
+            <video
+              className="hd-img kb-img"
+              poster={L.url}
+              autoPlay
+              muted
+              loop
+              playsInline
+              disablePictureInPicture
+              // React sets `muted` after the element exists, too late for the browser's autoplay check: start it ourselves
+              ref={(v) => {
+                if (!v) return
+                v.muted = true
+                void v.play().catch(() => {})
+              }}
+            >
+              <source src={L.video.replace(/\.mp4$/, '.webm')} type="video/webm" />
+              <source src={L.video} type="video/mp4" />
+            </video>
+          ) : (
+            <img className="hd-img kb-img" src={L.url} alt="" draggable={false} />
+          )}
         </div>
       ))}
       {children}
