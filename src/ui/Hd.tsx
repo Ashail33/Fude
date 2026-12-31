@@ -28,12 +28,17 @@ const KB_VARIANTS = ['kb-a', 'kb-b', 'kb-c', 'kb-d']
  */
 /** Animated takes of the painted scenes (public/art/video/<id>.mp4, listed in available.json). */
 let videoIds: Set<string> | null = null
+/** Scenes with a story clip: it acts the scene out once, then holds on its last frame. */
+let storyIds: Set<string> = new Set()
 let videoLoading: Promise<void> | null = null
 function loadVideos(): Promise<void> {
   videoLoading ??= fetch(`${import.meta.env?.BASE_URL ?? '/'}art/video/available.json`)
     .then((r) => (r.ok ? r.json() : []))
-    .then((ids: unknown) => {
-      videoIds = new Set(Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : [])
+    .then((j: unknown) => {
+      const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+      const o = (j && typeof j === 'object' && !Array.isArray(j) ? j : { loop: j }) as { loop?: unknown; story?: unknown }
+      storyIds = new Set(list(o.story))
+      videoIds = new Set([...list(o.loop), ...storyIds])
     })
     .catch(() => {
       videoIds = new Set()
@@ -50,7 +55,8 @@ export function useSceneVideo(id: string | null | undefined): string | null {
   }, [])
   if (!id || !videoIds?.has(id)) return null
   if (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches) return null
-  return `${import.meta.env?.BASE_URL ?? '/'}art/video/${id}.mp4`
+  // a story clip (acted out once) wins over the gentle loop
+  return `${import.meta.env?.BASE_URL ?? '/'}art/video/${id}${storyIds.has(id) ? '.story' : ''}.mp4`
 }
 
 export function KenBurns({ url, video, className, motion, children }: { url: string | null; video?: string | null; className?: string; motion?: string; children?: ReactNode }) {
@@ -79,7 +85,7 @@ export function KenBurns({ url, video, className, motion, children }: { url: str
               poster={L.url}
               autoPlay
               muted
-              loop
+              loop={!L.video.endsWith('.story.mp4')}
               playsInline
               disablePictureInPicture
               // React sets `muted` after the element exists, too late for the browser's autoplay check: start it ourselves

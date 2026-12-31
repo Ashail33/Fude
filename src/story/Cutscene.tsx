@@ -273,7 +273,9 @@ export function Cutscene({ id, onDone, onLater }: CutsceneProps) {
       }
     return { hero, other }
   }, [scene, i])
-  const painted = (a: ActorId | undefined) => !!art?.still && paintedIn(art.id, a)
+  /** A story clip acts the scene out with its own cast: no cut-out busts on top. */
+  const storyClip = !!artVideo?.includes('.story.')
+  const painted = (a: ActorId | undefined) => storyClip || (!!art?.still && paintedIn(art.id, a))
   const bustOf = (a: ActorId | undefined) => (a && !painted(a) ? speakerHd(SPEAKERS[a].sprite, a) : undefined)
   const busts: Bust[] = []
   if (speakers.hero) {
