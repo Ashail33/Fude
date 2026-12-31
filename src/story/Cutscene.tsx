@@ -1,3 +1,4 @@
+import { Furi } from '../components/Furigana'
 /**
  * Story cutscenes: letterboxed stage with a tile diorama, pixel actors that
  * enter/emote/shake, and a Dragon-Quest message window with a portrait and
@@ -362,7 +363,7 @@ export function Cutscene({ id, onDone, onLater }: CutsceneProps) {
           {speaker && (
             <>
               <div className={`cs-name ${whoBust && step.who && !HEROES.includes(step.who) ? 'right' : ''}`} style={{ color: speaker.color }}>
-                {fill(imm >= 2 ? speaker.jp : speaker.name, p.name)}
+                {imm >= 2 ? <Furi text={fill(speaker.jp, p.name)} /> : fill(speaker.name, p.name)}
               </div>
               {!hidePortrait && (
                 <div className="cs-portrait">
@@ -373,8 +374,14 @@ export function Cutscene({ id, onDone, onLater }: CutsceneProps) {
           )}
           <div className="cs-text">
             <p className={`cs-primary ${step.jp ? '' : 'en'}`} lang={step.jp ? 'ja' : undefined}>
-              <span>{primary.slice(0, shown)}</span>
-              <span className="cs-ghost">{primary.slice(shown)}</span>
+              {step.jp ? (
+                <Furi text={primary} shown={shown} ghostClass="cs-ghost" />
+              ) : (
+                <>
+                  <span>{primary.slice(0, shown)}</span>
+                  <span className="cs-ghost">{primary.slice(shown)}</span>
+                </>
+              )}
             </p>
             {secondary &&
               (enShown ? (

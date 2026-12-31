@@ -1,3 +1,4 @@
+import { Furi } from '../components/Furigana'
 /**
  * The map that unrolls when you cast the travel spell: the road through
  * every region, opened ones glowing. Arrow keys walk along the road, Enter
@@ -77,7 +78,7 @@ export function TravelMap({ here, onGo, onClose }: { here: number | undefined; o
           {cur && (
             <>
               <div className="tm-name">
-                <b lang="ja">{cur.region.jp}</b> <span>{cur.region.name}</span>
+                <b lang="ja"><Furi text={cur.region.jp} /></b> <span>{cur.region.name}</span>
                 {cur.region.id === here && <em> · you are here</em>}
               </div>
               <small className="muted">{cur.region.tagline}</small>

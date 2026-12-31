@@ -351,3 +351,16 @@ describe('recommendations', () => {
     expect(nextObjective(s).kind).toBe('complete')
   })
 })
+
+describe('cast target', () => {
+  it('aims at what the mage faces, or turns to a castable thing beside them', () => {
+    // the elder stands at (5, 2)
+    const ahead = testWorld(5, 3).w
+    ahead.player.dir = 'up'
+    expect(ahead.castTarget(() => false)?.entity.spec.id).toBe('npc')
+    const beside = testWorld(4, 2).w // facing down, the elder to the right
+    expect(beside.castTarget(() => true)).toMatchObject({ entity: { spec: { id: 'npc' } }, dir: 'right' })
+    expect(beside.castTarget(() => false)).toBeNull()
+    expect(testWorld(1, 1).w.castTarget(() => true)).toBeNull()
+  })
+})

@@ -1,3 +1,4 @@
+import { Furi } from '../components/Furigana'
 /**
  * JRPG pause menu. Command window (つよさ・どうぐ・まどうしょ・クエスト・
  * きがえ・ちず・さかば・せってい・とじる) with a detail pane. Keyboard:
@@ -207,7 +208,7 @@ function ItemsPanel({ active, onBack }: { active: boolean; onBack: () => void })
                 <span className="gm-item">
                   <PixelSprite id={i.icon} scale={2} />
                   <span className="bi">
-                    <span lang="ja">{i.jp}</span>
+                    <span lang="ja"><Furi text={i.jp} /></span>
                     <small>{i.name}</small>
                   </span>
                 </span>
@@ -253,7 +254,7 @@ function ItemsPanel({ active, onBack }: { active: boolean; onBack: () => void })
                 <li key={id}>
                   <span className="gm-key-ico">{k.emoji}</span>
                   <span className="bi">
-                    <span lang="ja">{k.jp}</span>
+                    <span lang="ja"><Furi text={k.jp} /></span>
                     <small>
                       {k.name} — {k.desc}
                     </small>
@@ -347,7 +348,7 @@ function StoryPanel() {
               <div className="gm-tale-head">
                 <span>{done ? '✨' : tale.main ? '📜' : '🔸'}</span>
                 <span className="bi">
-                  <span lang="ja">{tale.jp}</span>
+                  <span lang="ja"><Furi text={tale.jp} /></span>
                   <small>{tale.title}</small>
                 </span>
               </div>
@@ -361,7 +362,7 @@ function StoryPanel() {
                     <Weave text={tale.summary} />
                   </p>
                   <p className="gm-objective">
-                    ▶ <span lang="ja">{tale.stages[stage].jp}</span>
+                    ▶ <span lang="ja"><Furi text={tale.stages[stage].jp} /></span>
                     {immersionOf(p) < 3 && (
                       <small>
                         <Weave text={tale.stages[stage].en} />

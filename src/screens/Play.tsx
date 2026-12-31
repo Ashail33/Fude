@@ -1,3 +1,4 @@
+import { Furi } from '../components/Furigana'
 import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { FitScreen } from '../components/FitScreen'
@@ -238,7 +239,7 @@ function Results({
       <div className="results-emoji">{passed ? (isBoss ? '🏆' : '✨') : '💫'}</div>
       <h1>{passed ? <T en="Victory!" jp="クリア！" /> : <T en="Not yet…" jp="もういちど！" />}</h1>
       <p className="muted">
-        {activity.title} <span lang="ja">{activity.jp}</span>
+        {activity.title} <span lang="ja"><Furi text={activity.jp} /></span>
       </p>
       <div className="results-stars" aria-label={`${outcome.stars} of 3 stars`}>
         {[0, 1, 2].map((i) => (
@@ -306,7 +307,7 @@ function Results({
 
         {outcome.unlockedRegion && (
           <div className="unlock glow-text pop">
-            🗺️ <T en="New region unlocked:" jp="あたらしいちいき：" /> {REGION_BY_ID.get(outcome.unlockedRegion)?.name} <span lang="ja">{REGION_BY_ID.get(outcome.unlockedRegion)?.jp}</span>
+            🗺️ <T en="New region unlocked:" jp="あたらしいちいき：" /> {REGION_BY_ID.get(outcome.unlockedRegion)?.name} <span lang="ja"><Furi text={REGION_BY_ID.get(outcome.unlockedRegion)?.jp ?? ''} /></span>
           </div>
         )}
         {outcome.unlockedActivities

@@ -1,3 +1,4 @@
+import { Furi } from '../components/Furigana'
 /**
  * Stick Ninja (ぼうにんじゃ): a side-on sword fighter for a break from
  * studying. Fight through ten worlds of bandits, kappa, ghosts and samurai,
@@ -179,7 +180,7 @@ export default function StickNinja() {
           <span title="Ryō (coins)">💰 {save.ryo}</span>
         </div>
         <div className="nj-sword">
-          <span lang="ja">{sword.jp}</span> {sword.name} · ✨ {sword.specialName}
+          <span lang="ja"><Furi text={sword.jp} /></span> {sword.name} · ✨ {sword.specialName}
           {el && ` · ${ART_BY_ID[`el:${el}`].icon}`} · {armor.name}
         </div>
         <button className={`btn btn-sm nj-3d${three ? ' on' : ''}`} onClick={toggle3d} title="Draw fighters as rigged 3D models where they exist (stick figures otherwise)">
@@ -241,15 +242,15 @@ function Stages({ save, open: storyOpen, onStart }: { save: NinjaSave; open: (i:
           >
             {bosses[wi] && <img src={bosses[wi]!} alt="" className="nj-world-boss" />}
             <h2>
-              <span lang="ja">{w.jp}</span> {w.name}
+              <span lang="ja"><Furi text={w.jp} /></span> {w.name}
             </h2>
             <small className="muted">
-              Boss: {boss.name} <span lang="ja">{boss.jp}</span>
+              Boss: {boss.name} <span lang="ja"><Furi text={boss.jp} /></span>
               {chest && (hasGear(save, chest) ? ` · 🎁 ${gearName(chest)} found` : ' · 🎁 a treasure chest is hidden in stage 3')}
             </small>
             {!gate && gateRegion && (
               <small className="nj-gate">
-                🔒 The scroll opens this world when your journey reaches {gateRegion.emoji} {gateRegion.name} <span lang="ja">{gateRegion.jp}</span>.
+                🔒 The scroll opens this world when your journey reaches {gateRegion.emoji} {gateRegion.name} <span lang="ja"><Furi text={gateRegion.jp} /></span>.
               </small>
             )}
             <div className="nj-stage-row">
@@ -351,7 +352,7 @@ function Swords({ save }: { save: NinjaSave }) {
               </svg>
             </div>
             <h3>
-              <span lang="ja">{sw.jp}</span> {sw.name}
+              <span lang="ja"><Furi text={sw.jp} /></span> {sw.name}
             </h3>
             <p className="muted">{sw.found && !owned ? `❓ ${sw.blurb.slice(sw.blurb.lastIndexOf('('))}` : sw.blurb}</p>
             <dl className="nj-bars">
@@ -420,7 +421,7 @@ function Armours({ save }: { save: NinjaSave }) {
               </svg>
             </div>
             <h3>
-              <span lang="ja">{a.jp}</span> {a.name}
+              <span lang="ja"><Furi text={a.jp} /></span> {a.name}
             </h3>
             <p className="muted">{a.found && !have ? `❓ ${a.blurb.slice(a.blurb.lastIndexOf('('))}` : a.blurb}</p>
             <p className="nj-special">
@@ -480,7 +481,7 @@ function InkArts({ save }: { save: NinjaSave }) {
               </div>
               <div className="nj-art-body">
                 <b>
-                  <span lang="ja">{a.jp}</span> {a.name}
+                  <span lang="ja"><Furi text={a.jp} /></span> {a.name}
                 </b>
                 <small>{a.desc}</small>
                 {a.ranks > 1 && (
@@ -905,7 +906,7 @@ function Result({ view, save, open: storyOpen, onNext, onDojo }: { view: Extract
             </>
           ) : (
             <>
-              <span lang="ja">{w.jp}</span> {w.name} · {st.world + 1}-{st.n}
+              <span lang="ja"><Furi text={w.jp} /></span> {w.name} · {st.world + 1}-{st.n}
             </>
           )}
         </p>
@@ -986,7 +987,7 @@ function Trials({ save, onStart }: { save: NinjaSave; onStart: (i: number) => vo
             style={bgs[wi] ? { backgroundImage: `linear-gradient(90deg, rgba(8,7,13,0.88) 30%, rgba(8,7,13,0.35)), url(${bgs[wi]})` } : undefined}
           >
             <h2>
-              <span lang="ja">{w.jp}</span> {w.name}
+              <span lang="ja"><Furi text={w.jp} /></span> {w.name}
             </h2>
             {!gate && gateRegion && (
               <small className="nj-gate">
@@ -1026,7 +1027,7 @@ function TrialResult({ view, save, onNext, onDojo }: { view: Extract<View, { k: 
       <section className={`card nj-res ${won ? 'won' : 'lost'}`}>
         <h1>{won ? '⛩️ Trial clear!' : '💀 Defeated…'}</h1>
         <p className="muted">
-          <span lang="ja">影の試練</span> Shadow Trials · <span lang="ja">{w.jp}</span> {w.name} {st.world + 1}-{st.n}
+          <span lang="ja"><Furi text="影の試練" /></span> Shadow Trials · <span lang="ja"><Furi text={w.jp} /></span> {w.name} {st.world + 1}-{st.n}
         </p>
         <ul className="nj-res-list">
           {r.found.map((g) => (

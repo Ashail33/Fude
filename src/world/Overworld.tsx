@@ -28,7 +28,7 @@ import { GameMenu } from '../ui/GameMenu'
 import { Bi, Dialog, type ReviewStep, type Step } from './Dialog'
 import { palaceSteps } from './palaceSteps'
 import { nextActivity, nextObjective } from './progress'
-import { entityAt, OPPOSITE, World } from './engine'
+import { OPPOSITE, World } from './engine'
 import { HINT_FLAG as TRAVEL_HINT, isCheatWord, isTravelWord, TRAVEL_WORDS, travelReady, travelTaught } from './travel'
 import { TravelMap } from './TravelMap'
 import { castScript, taleLog, entityGhost, entityMoved, entityVisible, fizzle, makeCtx, mapCastScript, storyMarkers, talkScript } from '../story/tales/engine'
@@ -103,6 +103,13 @@ function markerMap(p: PlayerState, m: GameMap): Map<string, MarkerKind> {
   return out
 }
 
+/** Things word magic does something to: anything with a cast story, a landmark word, or a word-locked chest still shut. */
+function castableFor(e: Entity): boolean {
+  if (castScript(e.spec.id)) return true
+  if (e.spec.word) return true
+  return e.spec.kind === 'chest' && !!e.spec.chest?.lock && !getState().opened.includes(e.spec.id)
+}
+
 function exitLockedFor(ex: Exit): boolean {
   const t = getMap(ex.to)
   return !!t && !regionUnlocked(getState(), t.spec.region)
@@ -157,7 +164,7 @@ export default function Overworld() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const R = useRef<Renderer | null>(null)
   const Wd = useRef<World | null>(null)
-  const infoRef = useRef<RenderInfo>({ outfit: p.outfit, ghosts: new Set(), markers: new Map(), opened: new Set(p.opened), exitLocked: exitLockedFor })
+  const infoRef = useRef<RenderInfo>({ outfit: p.outfit, ghosts: new Set(), markers: new Map(), opened: new Set(p.opened), exitLocked: exitLockedFor, castable: castableFor })
   const modal = useRef(false)
   const busy = useRef(false) // map transition / battle intro in progress
   const fadeTarget = useRef(0)
@@ -214,7 +221,7 @@ export default function Overworld() {
 
   // Keep render info in sync with the save.
   infoRef.current = useMemo(
-    () => ({ outfit: p.outfit, ghosts: ghostIds(p, map), markers: markerMap(p, map), opened: new Set(p.opened), exitLocked: exitLockedFor }),
+    () => ({ outfit: p.outfit, ghosts: ghostIds(p, map), markers: markerMap(p, map), opened: new Set(p.opened), exitLocked: exitLockedFor, castable: castableFor }),
     [p, map],
   )
 
@@ -453,8 +460,10 @@ export default function Overworld() {
   const castWord = useCallback(() => {
     const w = Wd.current
     if (!w || modal.current || busy.current || w.moving) return
-    const f = w.facing()
-    const e = entityAt(w.ents, f.x, f.y) ?? null
+    // aim at what's ahead, or the one castable thing beside the mage (turning to face it)
+    const aim = w.castTarget(castableFor)
+    if (aim && aim.dir !== w.player.dir) w.player.dir = aim.dir
+    const e = aim?.entity ?? null
     const c = makeCtx(e, storyHooks.current)
     const target = e?.spec.name
     if (!getState().flags?.['hint.cast']) setFlag('hint.cast')

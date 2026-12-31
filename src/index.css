@@ -1558,3 +1558,15 @@ input[type='radio'] {
 .kana-hold {
   margin: 2px 0 0;
 }
+
+/* furigana in dialogue: big and bright enough to read at a glance */
+.bi-jp rt,
+.cs-primary rt {
+  font-size: 0.58em;
+  color: rgba(236, 241, 255, 0.82);
+  letter-spacing: 0.02em;
+}
+.bi-jp ruby,
+.cs-primary ruby {
+  ruby-align: center;
+}

@@ -1,3 +1,4 @@
+import { Furi } from '../components/Furigana'
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { GhostRecall } from '../components/GhostRecall'
@@ -105,7 +106,7 @@ function WorldMap() {
               {mastered && <span className="node-crown">👑</span>}
             </span>
             <span className="node-label">
-              <span lang="ja">{r.jp}</span>
+              <span lang="ja"><Furi text={r.jp} /></span>
               <small>{r.name}</small>
               {open && (
                 <small className="node-stars">

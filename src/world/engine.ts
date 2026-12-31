@@ -276,6 +276,23 @@ export class World {
     return { x: this.player.x + d.x, y: this.player.y + d.y }
   }
 
+  /**
+   * What a cast spell would reach: whatever the mage faces, or else the one
+   * thing beside them that word magic works on (`castable`), so the player
+   * needn't line up exactly. Returns the target and the way to face it.
+   */
+  castTarget(castable: (e: Entity) => boolean): { entity: Entity; dir: Dir } | null {
+    const p = this.player
+    const f = this.facing()
+    const ahead = entityAt(this.ents, f.x, f.y)
+    if (ahead) return { entity: ahead, dir: p.dir }
+    for (const dir of [p.dir, 'up', 'down', 'left', 'right'] as Dir[]) {
+      const e = entityAt(this.ents, p.x + DIRS[dir].x, p.y + DIRS[dir].y)
+      if (e && castable(e)) return { entity: e, dir }
+    }
+    return null
+  }
+
   /** Try to interact with whatever the player faces (reaching across counters). */
   interact() {
     if (this.frozen || this.moving) return

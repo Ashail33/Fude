@@ -1,7 +1,7 @@
 import { toHiragana, toKatakana } from 'wanakana'
 import { pickJaVoice, ttsParams } from './audio/voices'
 import { getState } from './store'
-import { native, nativeCanListen, nativeHasJapanese, nativeListen, nativeSay, nativeVoices } from './nativeSpeech'
+import { native, nativeCanListen, nativeHasJapanese, nativeListen, nativeSay, nativeStop, nativeVoices } from './nativeSpeech'
 
 /**
  * Text-to-speech in Japanese via the Web Speech API. Pass a `speaker`
@@ -75,6 +75,12 @@ export function speak(text: string, opts: { rate?: number; force?: boolean; spea
     // Safety: some browsers never fire onend.
     setTimeout(resolve, 4000 + text.length * 250)
   })
+}
+
+/** Stop whatever is being spoken right now (a skipped or closed line). */
+export function stopSpeaking(): void {
+  if (native) return nativeStop()
+  if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel()
 }
 
 // ─── Speech recognition (Voice-to-Magic) ───────────────────────────────

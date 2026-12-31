@@ -16,6 +16,8 @@ export interface Settings {
   /** 'auto' follows player level; a number pins the UI language mix. */
   immersion: 'auto' | ImmersionLevel
   showRomaji: boolean
+  /** Hiragana readings over kanji in dialogue and signs (furigana). */
+  furigana: boolean
   /** Blend learned Japanese words into English instructions, little by little. */
   weave: boolean
   /** Let Claude (with the API key) write memory-palace stories for the player's own places. */
@@ -145,6 +147,7 @@ const KEY = 'fude.kotoba.save.v1'
 export const DEFAULT_SETTINGS: Settings = {
   immersion: 'auto',
   showRomaji: true,
+  furigana: true,
   weave: true,
   aiStories: true,
   sound: true,

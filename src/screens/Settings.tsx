@@ -77,6 +77,10 @@ export default function Settings() {
           ))}
         </div>
         <label className="toggle">
+          <input type="checkbox" checked={s.furigana !== false} onChange={(e) => updateSettings({ furigana: e.target.checked })} />
+          <span>Show hiragana readings over kanji (furigana)</span>
+        </label>
+        <label className="toggle">
           <input type="checkbox" checked={s.showRomaji} onChange={(e) => updateSettings({ showRomaji: e.target.checked })} />
           <span>Show romaji hints under Japanese</span>
         </label>

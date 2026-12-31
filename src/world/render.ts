@@ -73,6 +73,8 @@ export interface RenderInfo {
   markers: Map<string, MarkerKind>
   opened: Set<string>
   exitLocked: (e: Exit) => boolean
+  /** Whether word magic does something to this entity (marked with a sparkle when it's in reach). */
+  castable?: (e: Entity) => boolean
 }
 
 interface Particle {
@@ -824,7 +826,29 @@ export class Renderer {
   }
 
   /** Small white "…" prompt that pops (with overshoot) over what the mage faces. */
+  /** A small twinkling star over whatever a cast would reach right now. */
+  protected drawCastMark(world: World, now: number, info: RenderInfo) {
+    if (!info.castable || world.player.t < 1 || world.frozen) return
+    const t = world.castTarget(info.castable)
+    if (!t || !info.castable(t.entity)) return
+    const hp = this.headOf(t.entity, this.p1)
+    const b = this.b
+    const tw = Math.sin(now / 180)
+    const r = tw > 0 ? 3 : 2
+    const x = hp.x + 7
+    const y = hp.y - 6 + Math.round(Math.sin(now / 300))
+    b.fillStyle = PAL.ink
+    b.fillRect(x - r - 1, y - 1, 2 * r + 3, 3)
+    b.fillRect(x - 1, y - r - 1, 3, 2 * r + 3)
+    b.fillStyle = PAL.gold
+    b.fillRect(x - r, y, 2 * r + 1, 1)
+    b.fillRect(x, y - r, 1, 2 * r + 1)
+    b.fillStyle = PAL.white
+    b.fillRect(x, y, 1, 1)
+  }
+
   protected drawPrompt(world: World, now: number, info: RenderInfo) {
+    this.drawCastMark(world, now, info)
     const e = this.facedEntity(world, info)
     const pr = this.prompt
     if (e !== pr.e) {

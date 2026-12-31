@@ -1,3 +1,4 @@
+import { Furi } from '../components/Furigana'
 /**
  * The memory palace in the pause menu: one room per region, its places in
  * route order, what's been placed at each (and what's fading), the image
@@ -40,7 +41,7 @@ export function PalacePanel() {
       <div className="gm-palace-rooms" role="tablist">
         {rooms.map((r) => (
           <button key={r.id} type="button" role="tab" aria-selected={r.id === room} className={`btn btn-sm ${r.id === room ? 'btn-primary' : ''}`} onClick={() => setRoom(r.id)}>
-            {r.emoji} <span lang="ja">{r.jp}</span>
+            {r.emoji} <span lang="ja"><Furi text={r.jp} /></span>
           </button>
         ))}
       </div>
@@ -71,7 +72,7 @@ export function PalacePanel() {
                   {l.emoji}
                 </span>
                 <span className="gm-locus-name bi">
-                  <span lang="ja">{l.name.jp}</span>
+                  <span lang="ja"><Furi text={l.name.jp} /></span>
                   <small>{l.name.en}</small>
                   {l.personal && (
                     <small className="gm-locus-own" title="A place you made by playing">

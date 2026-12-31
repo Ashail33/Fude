@@ -1,3 +1,4 @@
+import { Furi } from '../components/Furigana'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as wanakana from 'wanakana'
 import type { GameProps, GameResult } from './types'
@@ -308,7 +309,7 @@ function DialogueGame({
         >
           <div className="dlg-intro-portrait" style={{ ['--npc' as string]: mainNpc.color }}>
             <Portrait id={spriteOfNpc(mainNpc.id)} ground={GROUND[mainNpc.id] ?? 'grass'} scale={5} />
-            <small lang="ja">{mainNpc.jp}</small>
+            <small lang="ja"><Furi text={mainNpc.jp} /></small>
           </div>
         </Intro>
       </GameFrame>

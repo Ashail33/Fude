@@ -1,3 +1,4 @@
+import { Furi } from '../components/Furigana'
 /**
  * The Spirit Scroll and Fude's Memories, side by side in the pause menu.
  * Locked entries stay visible as silhouettes and hints: the point is to
@@ -54,7 +55,7 @@ export function ChroniclePanel({ onReplay }: { onReplay?: (scene: string) => voi
                 <span className="gm-page-body">
                   {seen ? (
                     <span className="bi">
-                      <span lang="ja">{pg.jp}</span>
+                      <span lang="ja"><Furi text={pg.jp} /></span>
                       <small>{pg.title}</small>
                     </span>
                   ) : (
@@ -92,7 +93,7 @@ export function ChroniclePanel({ onReplay }: { onReplay?: (scene: string) => voi
           return (
             <div key={r.id} className="gm-scroll-region">
               <h4>
-                <span lang="ja">{r.jp}</span> <small className="muted">{r.name} · {sealCount(p, r.id)}/{list.length}</small>
+                <span lang="ja"><Furi text={r.jp} /></span> <small className="muted">{r.name} · {sealCount(p, r.id)}/{list.length}</small>
               </h4>
               <ul className="gm-yokai">
                 {list.map((y) =>
@@ -101,7 +102,7 @@ export function ChroniclePanel({ onReplay }: { onReplay?: (scene: string) => voi
                       <HdImage id={`yokai-${y.id}`} className="gm-yokai-art" alt={y.name} fallback={<span className="gm-yokai-emoji">{y.emoji}</span>} />
                       <span>
                         <span className="bi">
-                          <span lang="ja">{y.jp}</span>
+                          <span lang="ja"><Furi text={y.jp} /></span>
                           <small>
                             {y.name} ({y.kana})
                           </small>

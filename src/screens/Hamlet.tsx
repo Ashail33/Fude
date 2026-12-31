@@ -1,3 +1,4 @@
+import { Furi } from '../components/Furigana'
 /**
  * The Hidden Village (隠れ里): build and upgrade your own village between
  * adventures (see engine/hamlet). Each plot is drawn as a little diorama of
@@ -327,7 +328,7 @@ export default function Hamlet() {
                       <Thumb id={b.id} emoji={b.emoji} />
                       <span className="hm-info">
                         <b>
-                          {b.name} <span lang="ja">{b.jp}</span>
+                          {b.name} <span lang="ja"><Furi text={b.jp} /></span>
                         </b>
                         <small>{b.desc}</small>
                         {why ? <small className="hm-why">{why}</small> : <CostLine cost={cost} h={h} shards={p.shards} />}
@@ -350,7 +351,7 @@ export default function Hamlet() {
               return (
                 <>
                   <h2>
-                    {def.emoji} {def.name} <span lang="ja">{def.jp}</span> · Lv {plot.level}
+                    {def.emoji} {def.name} <span lang="ja"><Furi text={def.jp} /></span> · Lv {plot.level}
                   </h2>
                   <p className="muted small">{def.desc}</p>
                   {busy ? (

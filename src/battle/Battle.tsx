@@ -1,3 +1,4 @@
+import { Furi } from '../components/Furigana'
 /**
  * Random-encounter battle: a Dragon-Quest-style first-person fight where
  * every command is language. たたかう = a timed word challenge, まほう = build
@@ -120,7 +121,7 @@ const hasKanji = (s: string) => /[一-龯々]/.test(s)
 /** Japanese line with English according to the immersion level. */
 function Bi({ line, imm, block }: { line: Line; imm: ImmersionLevel; block?: boolean }) {
   const cls = block ? 'bt-bi bt-bi-block' : 'bt-bi'
-  if (imm >= 3) return <span lang="ja">{line.jp}</span>
+  if (imm >= 3) return <span lang="ja"><Furi text={line.jp} /></span>
   if (imm === 2)
     return (
       <span lang="ja" title={line.en}>
@@ -129,7 +130,7 @@ function Bi({ line, imm, block }: { line: Line; imm: ImmersionLevel; block?: boo
     )
   return (
     <span className={cls}>
-      <span lang="ja">{line.jp}</span>
+      <span lang="ja"><Furi text={line.jp} /></span>
       <small className={imm === 1 ? 'bt-en-sm' : 'bt-en'}>{line.en}</small>
     </span>
   )

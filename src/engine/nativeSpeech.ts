@@ -58,6 +58,11 @@ export async function nativeSay(text: string, rate: number, pitch: number, voice
   }
 }
 
+/** Stop the phone's TTS mid-line. */
+export function nativeStop(): void {
+  void tts?.stop().catch(() => {})
+}
+
 /** Listen for one Japanese utterance through the phone's recogniser. */
 export function nativeListen(timeoutMs: number): { promise: Promise<{ transcript: string; confidence: number }[]>; cancel: () => void } {
   const plugin = sr

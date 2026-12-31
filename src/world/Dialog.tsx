@@ -2,6 +2,7 @@
  * Dragon-Quest-style message window for the overworld: typewriter lines,
  * activity challenge cards (Yes/No), word-lock kana input and quick recall.
  */
+import { Furi } from '../components/Furigana'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { toHiragana } from 'wanakana'
 import type { SpriteId } from '../art'
@@ -14,7 +15,7 @@ import { item } from '../engine/items'
 import { distractors, shuffle } from '../engine/random'
 import { isQuestion, voiceId } from '../engine/audio/voices'
 import { sfx } from '../engine/sfx'
-import { speak } from '../engine/speech'
+import { speak, stopSpeaking } from '../engine/speech'
 import { voices } from '../engine/voice'
 import { Weave } from '../components/Weave'
 import { activityUnlocked, wardOpen, immersionOf, recordReviews, regionUnlocked, usePlayer } from '../engine/store'
@@ -47,7 +48,7 @@ export function Bi({ line, className }: { line: Line; className?: string }) {
   return (
     <span className={`bi-line ${className ?? ''}`} onClick={lvl === 2 ? () => setShow((s) => !s) : undefined} title={lvl === 2 ? line.en : undefined}>
       <span lang="ja" className="bi-jp">
-        {line.jp}
+        <Furi text={line.jp} />
       </span>
       {(lvl <= 1 || (lvl === 2 && show)) && line.en && (
         <span className={`bi-en ${lvl >= 1 ? 'small' : ''}`}>
@@ -84,8 +85,7 @@ function Typewriter({ text, onDone, skip, voice, delay = 0 }: { text: string; on
   }, [skip, chars.length])
   return (
     <span lang="ja" className="bi-jp">
-      {chars.slice(0, n).join('')}
-      <span className="tw-ghost">{chars.slice(n).join('')}</span>
+      <Furi text={text} shown={n} />
     </span>
   )
 }
@@ -124,7 +124,11 @@ function SayStep({
   useEffect(() => {
     if (step.voice === false) return
     const id = setTimeout(() => void speak(step.line.jp, { speaker: voice }), lead)
-    return () => clearTimeout(id)
+    // moving on (or closing) silences this line at once, so lines never talk over each other
+    return () => {
+      clearTimeout(id)
+      stopSpeaking()
+    }
   }, [step, voice, lead])
   const advance = () => {
     if (!typedRef.current) {
@@ -228,7 +232,7 @@ function ActivityStep({ step, onStart, onNext }: { step: Extract<Step, { kind: '
           <StarRow n={stars} />
         </div>
         <div className="dq-card-title">
-          <span lang="ja">{a.jp}</span>
+          <span lang="ja"><Furi text={a.jp} /></span>
           <small>{a.title}</small>
         </div>
         <p className="dq-card-desc">{a.description}</p>
@@ -491,7 +495,7 @@ export function Dialog({ steps, speaker, onClose, onStart }: { steps: Step[]; sp
       <div className="win dq-win">
         {name && (
           <div className="win-title dq-name">
-            <span lang="ja">{name.jp}</span>
+            <span lang="ja"><Furi text={name.jp} /></span>
             {name.en && <small> {name.en}</small>}
           </div>
         )}
