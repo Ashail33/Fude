@@ -57,6 +57,18 @@ const FIT: Record<string, { h: number; yaw?: number; float?: boolean; quad?: boo
   ninja: { h: 1.6 },
   kappa: { h: 1.5 },
   tengu: { h: 1.75 },
+  // later regions' people and spirits (Meshy image-to-3D from their portraits)
+  monkey: { h: 0.9 },
+  stationmaster: { h: 1.55 },
+  grocer: { h: 1.45 },
+  maskmaker: { h: 1.45 },
+  dancer: { h: 1.45 },
+  nopperabo: { h: 1.7 },
+  imp: { h: 0.8, float: true },
+  bat: { h: 0.6, float: true },
+  mushroom: { h: 0.8 },
+  umibozu: { h: 2.6 },
+  hannya: { h: 1.9, float: true },
 }
 
 let available: Set<string> | null = null
