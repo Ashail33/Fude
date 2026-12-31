@@ -226,6 +226,25 @@ export function voiceId(sprite: string | null | undefined, name?: string | null)
   return name ? `${sprite}#${name}` : sprite
 }
 
+/**
+ * Which recorded (ElevenLabs) voice speaks for a sprite / speaker id: one of
+ * a small cast by kind of speaker (Fude, the narrator for signs, old man,
+ * young woman, girl, a deep monster voice…). World dialogue recordings are
+ * filed under these names.
+ */
+export function voiceGroup(id: string | null | undefined): string {
+  const k = voiceKey(id)
+  if (!k) return 'narrator'
+  if (k === 'fude') return 'fude'
+  const p = voiceFor(id)
+  if (p.base < 95) return 'deep'
+  const g = p.tts.gender
+  const a = p.tts.age ?? 'adult'
+  if (g === 'any') return 'narrator'
+  if (a === 'child') return g === 'male' ? 'boy' : 'girl'
+  return `${g}-${a}`
+}
+
 /** Small stable hash (so each character keeps "their" voice among equals). */
 export function hash(s: string): number {
   let h = 2166136261

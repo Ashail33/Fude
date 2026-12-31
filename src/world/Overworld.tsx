@@ -2,6 +2,7 @@
  * The explorable overworld (route `/`). One canvas driven by a rAF loop;
  * React only renders the overlays (HUD, dialogue, battle, cutscenes, menu).
  */
+import { worldRecording } from '../engine/voiceLines'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toggleLandscape } from '../engine/orientation'
 import { useNavigate } from 'react-router-dom'
@@ -364,7 +365,8 @@ export default function Overworld() {
       if (spec.kind === 'sign') {
         const region = Wd.current?.map.spec.region ?? 1
         const open = nextRegion(region) !== undefined && isPassed(s, bossOf(region).id)
-        steps = open ? [say({ jp: 'みちは ひらかれている。さあ、すすもう！', en: 'The road is open. Onward!' }, false)] : lines.map((l) => say(l, false))
+        // signs stay quiet unless the narrator recorded them (the device voice reading signs was more noise than help)
+        steps = open ? [say({ jp: 'みちは ひらかれている。さあ、すすもう！', en: 'The road is open. Onward!' }, false)] : lines.map((l) => say(l, !!worldRecording(l.jp)))
         return { steps, speaker }
       }
 

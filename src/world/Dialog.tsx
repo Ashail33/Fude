@@ -16,6 +16,7 @@ import { distractors, shuffle } from '../engine/random'
 import { isQuestion, voiceId } from '../engine/audio/voices'
 import { sfx } from '../engine/sfx'
 import { speak, stopSpeaking } from '../engine/speech'
+import { sayLine, stopLine } from '../engine/voiceLines'
 import { voices } from '../engine/voice'
 import { Weave } from '../components/Weave'
 import { activityUnlocked, wardOpen, immersionOf, recordReviews, regionUnlocked, usePlayer } from '../engine/store'
@@ -123,11 +124,12 @@ function SayStep({
   }, [typed, onTalking])
   useEffect(() => {
     if (step.voice === false) return
-    const id = setTimeout(() => void speak(step.line.jp, { speaker: voice }), lead)
+    const id = setTimeout(() => void sayLine(step.line.jp, voice), lead)
     // moving on (or closing) silences this line at once, so lines never talk over each other
     return () => {
       clearTimeout(id)
       stopSpeaking()
+      stopLine()
     }
   }, [step, voice, lead])
   const advance = () => {
